@@ -19,23 +19,62 @@ export async function newPage(browser: Browser) {
   return page
 }
 
-export async function register(page: Page, name: string, email: string) {
-  await page.goto('/register')
-  await page.getByLabel('Full name').fill(name)
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
-  await page.getByLabel('Confirm password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page).toHaveURL(/\/login/)
+/**
+ * Signing in and registering happen on Keycloak's own pages, which TaskFlow redirects to. Its field ids
+ * (#username, #password, #firstName…) are the same across its themes, so they are what these helpers use.
+ */
+const SIGN_IN_FORM = '#username'
+
+/** True while the browser is sitting on the Keycloak sign-in page. */
+async function awaitingSignIn(page: Page) {
+  return page.locator(SIGN_IN_FORM).isVisible().catch(() => false)
 }
 
-export async function login(page: Page, email: string, password = PASSWORD) {
-  if (!page.url().includes('/login')) await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).not.toHaveURL(/\/login/)
+/** Waits until Keycloak has handed the browser back to TaskFlow. */
+async function expectSignedIn(page: Page) {
+  await expect(page).not.toHaveURL(/\/auth\/realms\//)
+  await expect(page.locator(SIGN_IN_FORM)).toHaveCount(0)
 }
+
+/** Creates an account through Keycloak's registration page; the new user ends up signed in. */
+export async function register(page: Page, name: string, email: string, password = PASSWORD) {
+  const [firstName, ...rest] = name.split(' ')
+  await page.goto('/')
+  await expect(page.locator(SIGN_IN_FORM)).toBeVisible()
+  await page.getByRole('link', { name: /register/i }).click()
+  await page.locator('#firstName').fill(firstName)
+  await page.locator('#lastName').fill(rest.join(' ') || firstName)
+  await page.locator('#email').fill(email)
+  await page.locator('#password').fill(password)
+  await page.locator('#password-confirm').fill(password)
+  await page.getByRole('button', { name: /^register$/i }).click()
+  await expectSignedIn(page)
+}
+
+/** Signs in through Keycloak. A browser that already has a session is simply let through. */
+export async function login(page: Page, email: string, password = PASSWORD, path = '/') {
+  await page.goto(path)
+  if (await awaitingSignIn(page)) {
+    await page.locator('#username').fill(email)
+    await page.locator('#password').fill(password)
+    await page.getByRole('button', { name: /sign in/i }).click()
+  }
+  await expectSignedIn(page)
+}
+
+/** Credentials Keycloak refuses leave the browser on its sign-in page, never inside TaskFlow. */
+export async function expectSignInRefused(browser: Browser, email: string, password: string) {
+  const page = await newPage(browser)
+  await page.goto('/')
+  await expect(page.locator(SIGN_IN_FORM)).toBeVisible()
+  await page.locator('#username').fill(email)
+  await page.locator('#password').fill(password)
+  await page.getByRole('button', { name: /sign in/i }).click()
+  await expect(page.locator(SIGN_IN_FORM)).toBeVisible()
+  await expect(page).toHaveURL(/\/auth\/realms\//)
+  await page.context().close()
+}
+
 
 /** Creates a project from the Projects page and returns its id. */
 export async function createProject(page: Page, name: string) {
