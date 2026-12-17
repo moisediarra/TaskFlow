@@ -28,12 +28,14 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The IT Manager's account administration (claude.md §31): create accounts, correct their details, reset
  * passwords, change roles, deactivate, reactivate and delete. Every change needs explicit authorization (the
- * IT Manager re-enters their password) and is recorded in the activity log; passwords never are.
+ * IT Manager re-enters their own password, which Keycloak checks) and is recorded in the activity log;
+ * passwords never are. Each change is made in Keycloak and in TaskFlow together.
  * <ul>
  * <li>IT Managers can edit their own details here, but not their own role, status or password, and they
  * can't delete themselves.</li>
  * <li>TaskFlow always keeps at least one active IT Manager.</li>
- * <li>Password resets, deactivation and deletion sign the person out everywhere at once.</li>
+ * <li>A new role or sign-in email, a password reset, deactivation and deletion all sign the person out
+ * everywhere at once: their next access token has to be a new one, carrying the change.</li>
  * <li>Deleting removes the account but keeps the person's work: their tasks stay (unassigned) and the
  * activity history keeps their name. People who own projects can't be deleted; deactivate them instead.</li>
  * </ul>
@@ -80,7 +82,8 @@ class UserAdminService {
 		String previousName = target.getName();
 		String previousEmail = target.getEmail();
 		String previousJobTitle = target.getJobTitle();
-		User updated = users.updateDetails(userId, request.name(), request.email(), request.jobTitle());
+		User updated = accountSecurity.updateAccountDetails(userId, request.name(), request.email(),
+				request.jobTitle());
 
 		List<String> changed = new ArrayList<>();
 		Map<String, Object> metadata = about(updated);
@@ -92,8 +95,9 @@ class UserAdminService {
 			changed.add("email");
 			metadata.put("previousEmail", previousEmail);
 			metadata.put("newEmail", updated.getEmail());
-			// A reset link sent to the old (perhaps mistyped) address must not take over the account.
-			accountSecurity.invalidateResetLinks(userId);
+			// The email is the sign-in name and is carried in every access token, so the ones already issued
+			// (and any reset link sent to the old, perhaps mistyped, address) must stop working.
+			accountSecurity.revokeAllSessions(userId);
 		}
 		if (!Objects.equals(previousJobTitle, updated.getJobTitle())) {
 			changed.add("job title");
@@ -115,7 +119,9 @@ class UserAdminService {
 			if (previous == Role.IT_MANAGER && target.isActive()) {
 				requireAnotherItManager();
 			}
-			users.changeRole(userId, role);
+			accountSecurity.changeAccountRole(userId, role);
+			// The role travels in the access token, so the new one only applies once a new token is issued.
+			accountSecurity.revokeAllSessions(userId);
 			Map<String, Object> metadata = about(target);
 			metadata.put("oldRole", previous.name());
 			metadata.put("newRole", role.name());
@@ -135,7 +141,7 @@ class UserAdminService {
 			if (status == UserStatus.DEACTIVATED && target.getRole() == Role.IT_MANAGER) {
 				requireAnotherItManager();
 			}
-			users.changeStatus(userId, status);
+			accountSecurity.changeAccountStatus(userId, status);
 			if (status == UserStatus.DEACTIVATED) {
 				accountSecurity.revokeAllSessions(userId);
 			}
@@ -179,11 +185,13 @@ class UserAdminService {
 		String name = target.getName();
 		// Signed out and treated as inactive first: no notifications are created for, or pushed to, a person
 		// whose account is about to disappear.
-		users.changeStatus(userId, UserStatus.DEACTIVATED);
+		accountSecurity.changeAccountStatus(userId, UserStatus.DEACTIVATED);
 		accountSecurity.revokeAllSessions(userId);
 		projects.removeFromAllProjects(actor, userId);
 		activity.record(actor, ActivityAction.USER_DELETED, null, null,
 				"%s deleted %s's account.".formatted(actor.name(), name), metadata);
+		// The Keycloak account goes once this transaction has committed; the TaskFlow row goes with it.
+		accountSecurity.deleteAccount(userId);
 		users.delete(userId);
 	}
 
