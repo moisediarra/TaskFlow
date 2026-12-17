@@ -5,6 +5,7 @@ import java.util.Optional;
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.common.error.ApiException;
+import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
