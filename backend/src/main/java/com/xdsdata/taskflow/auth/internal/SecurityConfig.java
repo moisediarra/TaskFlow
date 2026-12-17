@@ -16,6 +16,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
@@ -98,7 +99,7 @@ class SecurityConfig {
 		OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithIssuer(keycloak.issuerUri());
 		String audience = keycloak.audience();
 		if (audience != null && !audience.isBlank()) {
-			validator = JwtValidators.createDefault(validator, audienceValidator(audience));
+			validator = new DelegatingOAuth2TokenValidator<>(validator, audienceValidator(audience));
 		}
 		decoder.setJwtValidator(validator);
 		return decoder;
