@@ -258,7 +258,11 @@ class KeycloakAdminClient {
 				"TaskFlow could not " + action + " right now. Please try again in a moment.");
 	}
 
-	/** TaskFlow stores one full name; Keycloak keeps a first and a last name. */
+	/**
+	 * TaskFlow stores one full name; Keycloak keeps a first and a last name, and wants both. A name of one
+	 * word therefore becomes both, rather than leaving an account Keycloak treats as half finished. Only
+	 * Keycloak's own screens show these; TaskFlow always displays the name as the person wrote it.
+	 */
 	static String firstName(String name) {
 		String trimmed = name.trim();
 		int space = trimmed.indexOf(' ');
@@ -268,7 +272,8 @@ class KeycloakAdminClient {
 	static String lastName(String name) {
 		String trimmed = name.trim();
 		int space = trimmed.indexOf(' ');
-		return space < 0 ? "" : trimmed.substring(space + 1).trim();
+		String rest = space < 0 ? "" : trimmed.substring(space + 1).trim();
+		return rest.isEmpty() ? trimmed : rest;
 	}
 
 	@FunctionalInterface
