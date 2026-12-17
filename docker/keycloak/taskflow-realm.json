@@ -93,7 +93,16 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "authorizationServicesEnabled": false
+      "authorizationServicesEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "service_account",
+        "basic",
+        "acr",
+        "roles",
+        "web-origins",
+        "kc-admin-api"
+      ]
     },
     {
       "clientId": "taskflow-confirm",
