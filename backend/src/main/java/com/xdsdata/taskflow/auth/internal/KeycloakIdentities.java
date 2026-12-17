@@ -72,7 +72,7 @@ class KeycloakIdentities {
 		}
 		Optional<User> byEmail = users.findByEmail(email);
 		if (byEmail.isPresent()) {
-			return claim(byEmail.get(), subject, jwt, role);
+			return claim(byEmail.get(), subject, jwt, email, role);
 		}
 		return create(subject, email, role, jwt);
 	}
@@ -95,7 +95,7 @@ class KeycloakIdentities {
 		return user;
 	}
 
-	private User claim(User existing, String subject, Jwt jwt, Role role) {
+	private User claim(User existing, String subject, Jwt jwt, String email, Role role) {
 		if (existing.getKeycloakId() != null) {
 			// Two Keycloak accounts share one email address; neither may silently take the other's work.
 			log.warn("Keycloak account {} has the same email as account {}", subject, existing.getKeycloakId());
@@ -105,7 +105,7 @@ class KeycloakIdentities {
 			throw invalid("Please confirm your email address, then sign in again.");
 		}
 		log.info("Linked the TaskFlow profile {} to Keycloak account {}", existing.getId(), subject);
-		return synchronize(users.linkToKeycloak(existing.getId(), subject), existing.getEmail(), role);
+		return synchronize(users.linkToKeycloak(existing.getId(), subject), email, role);
 	}
 
 	private User create(String subject, String email, Role role, Jwt jwt) {
