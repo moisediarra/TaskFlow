@@ -146,24 +146,48 @@ class KeycloakAdminClient {
 		return found == null || found.isEmpty() ? Optional.empty() : Optional.ofNullable(found.get(0).id());
 	}
 
-	private Map<String, Object> realmRole(Role role) {
-		return Map.of("id", realmRoleId(role), "name", role.name());
+	private Map<String, Object> realmRole(Role role, String keycloakId) {
+		return Map.of("id", realmRoleId(role, keycloakId), "name", role.name());
 	}
 
-	private String realmRoleId(Role role) {
-		return roleIds.computeIfAbsent(role, key -> {
-			KeycloakRole found = call("look up the role",
+	/**
+	 * Realm roles are named in a mapping by id as well as by name. The ids are read through the account the
+	 * change is about — the roles it has, plus the ones it could be given — rather than from the realm's
+	 * role list, so the service account needs no permission to read the realm itself.
+	 */
+	private String realmRoleId(Role role, String keycloakId) {
+		String known = roleIds.get(role);
+		if (known != null) {
+			return known;
+		}
+		for (String mappings : List.of("/role-mappings/realm", "/role-mappings/realm/available")) {
+			List<KeycloakRole> found = call("look up the role",
 					() -> http.get()
-						.uri("/roles/{name}", key.name())
+						.uri(USERS + "/{id}" + mappings, keycloakId)
 						.accept(MediaType.APPLICATION_JSON)
 						.retrieve()
-						.body(KeycloakRole.class));
-			if (found == null || found.id() == null) {
-				throw new IllegalStateException(
-						"The Keycloak realm has no \"" + key.name() + "\" role; import the TaskFlow realm.");
+						.body(ROLE_LIST));
+			remember(found);
+		}
+		String id = roleIds.get(role);
+		if (id == null) {
+			throw new IllegalStateException(
+					"The Keycloak realm has no \"" + role.name() + "\" role; import the TaskFlow realm.");
+		}
+		return id;
+	}
+
+	private void remember(List<KeycloakRole> found) {
+		if (found == null) {
+			return;
+		}
+		for (KeycloakRole realmRole : found) {
+			for (Role role : Role.values()) {
+				if (role.name().equals(realmRole.name()) && realmRole.id() != null) {
+					roleIds.put(role, realmRole.id());
+				}
 			}
-			return found.id();
-		});
+		}
 	}
 
 	private static Map<String, Object> credential(String password) {
