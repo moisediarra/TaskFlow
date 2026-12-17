@@ -36,7 +36,7 @@ public class TokenAuthentication {
 	}
 
 	/** Decodes a raw {@code Authorization} header value, then checks it. */
-	AuthUser authenticate(String authorizationHeader, Consumer<UUID> onIdentified) {
+	public AuthUser authenticate(String authorizationHeader, Consumer<UUID> onIdentified) {
 		if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER)) {
 			throw new UnauthorizedException("UNAUTHENTICATED", "Please sign in to continue.");
 		}
@@ -51,7 +51,7 @@ public class TokenAuthentication {
 	}
 
 	/** Checks an already-decoded token (the REST filter chain decodes it for us). */
-	AuthUser check(Jwt jwt, Consumer<UUID> onIdentified) {
+	public AuthUser check(Jwt jwt, Consumer<UUID> onIdentified) {
 		User user = identities.resolve(jwt);
 		onIdentified.accept(user.getId());
 		if (!user.isActive()) {
