@@ -45,10 +45,13 @@ class KeycloakIdentities {
 
 	private final UserService users;
 
+	private final KeycloakAdminClient keycloak;
+
 	private final Role defaultRole;
 
-	KeycloakIdentities(UserService users, AppProperties properties) {
+	KeycloakIdentities(UserService users, KeycloakAdminClient keycloak, AppProperties properties) {
 		this.users = users;
+		this.keycloak = keycloak;
 		this.defaultRole = properties.defaultRole();
 	}
 
@@ -109,6 +112,12 @@ class KeycloakIdentities {
 	}
 
 	private User create(String subject, String email, Role role, Jwt jwt) {
+		// An access token outlives the account it was issued to by up to its lifetime. Creating a profile is
+		// the one moment where that matters, so the realm is asked whether the account is still there.
+		if (!keycloak.accountExists(subject)) {
+			log.info("Refused a token for the Keycloak account {}, which no longer exists", subject);
+			throw invalid("Your session has ended. Please sign in again.");
+		}
 		try {
 			User created = users.create(subject, displayName(jwt, email), email, role, null);
 			log.info("Created a TaskFlow profile for Keycloak account {}", subject);
