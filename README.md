@@ -94,20 +94,23 @@ The backend reads environment variables, or `backend/.env` when you run it local
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/taskflow`, `taskflow`, empty | Database connection (backend). |
 | `POSTGRES_PASSWORD` | required | Database password (Compose). |
-| `JWT_SECRET` | required | HMAC key for access tokens, at least 32 characters. |
-| `APP_PUBLIC_URL` | `http://localhost:8090` | Public URL (Compose). It becomes `APP_FRONTEND_URL` and `APP_ALLOWED_ORIGINS`. |
-| `APP_FRONTEND_URL` | `http://localhost:5173` | Base URL for password-reset links. |
-| `APP_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated origins allowed for CORS, cookie endpoints and WebSocket. |
-| `APP_COOKIE_SECURE` | `false` | Set to `true` behind HTTPS, so the refresh cookie is `Secure`. |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:5173/auth/realms/taskflow` | The realm as the browser reaches it; every access token must name it as its issuer. |
+| `KEYCLOAK_INTERNAL_URL` | `http://localhost:8091/auth` | How the backend reaches Keycloak, without the realm path. Blank means the same host as the issuer. |
+| `KEYCLOAK_AUDIENCE` | `taskflow-api` | Audience every access token must carry. Blank turns the check off. |
+| `KEYCLOAK_WEB_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_CONFIRM_CLIENT_ID` | `taskflow-web`, `taskflow-admin`, `taskflow-confirm` | The realm's three clients: the app, account administration, password confirmation. |
+| `KEYCLOAK_ADMIN_CLIENT_SECRET`, `KEYCLOAK_CONFIRM_CLIENT_SECRET` | required | Secrets of the two confidential clients. |
+| `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | `admin`, required | First account of the Keycloak admin console itself (Compose). Not a TaskFlow account. |
+| `APP_PUBLIC_URL` | `http://localhost:8090` | Public URL (Compose). It becomes `APP_FRONTEND_URL`, `APP_ALLOWED_ORIGINS` and the Keycloak issuer. |
+| `APP_FRONTEND_URL` | `http://localhost:5173` | Base URL of the app. |
+| `APP_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated origins allowed for CORS and WebSocket. |
 | `APP_TIMEZONE` | `UTC` | Time zone used to decide "due today" and "overdue". |
-| `APP_DEFAULT_SIGNUP_ROLE` | `PROJECT_OWNER` | Role given to self-registered accounts (`PROJECT_OWNER` or `MEMBER`). |
-| `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD`, `APP_BOOTSTRAP_ADMIN_NAME` | empty, empty, `IT Manager` | First IT Manager, created at startup only while no active IT Manager exists. It is not recreated after being renamed or deleted; later accounts are managed in the app. |
+| `APP_DEFAULT_ROLE` | `PROJECT_OWNER` | Role for a Keycloak account that carries none of TaskFlow's realm roles, which is what someone who registers themselves gets (`PROJECT_OWNER` or `MEMBER`). |
+| `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD`, `APP_BOOTSTRAP_ADMIN_NAME` | empty, empty, `IT Manager` | First IT Manager, created in Keycloak and in TaskFlow at startup only while no active IT Manager exists. It is not recreated after being renamed or deleted; later accounts are managed in the app. |
 | `APP_SEED_DEMO`, `APP_SEED_DEMO_PASSWORD` | `false`, empty | Demo data on an empty database. |
-| `APP_LOG_RESET_LINKS` | `false` | Log reset links when no SMTP server is configured (development only). |
 | `APP_API_DOCS_ENABLED` | `false` | Expose OpenAPI and Swagger UI. |
-| `APP_RATE_LIMIT_ENABLED` | `true` | Rate limits on login, forgot-password and reset. |
+| `APP_RATE_LIMIT_ENABLED` | `true` | Rate limit on the password re-entry that confirms an IT Manager's account changes. Keycloak limits sign-in attempts itself. |
 | `APP_DEADLINE_SWEEP_ENABLED` | `true` | Deadline and overdue notifications, checked every 15 minutes. |
-| `APP_PORT`, `DB_PORT` | `8090`, `5433` | Host ports (Compose). |
+| `APP_PORT`, `DB_PORT`, `KEYCLOAK_PORT` | `8090`, `5433`, `8091` | Host ports (Compose). |
 
 ## Tests
 
