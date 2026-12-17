@@ -10,6 +10,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
+import com.xdsdata.taskflow.common.AppProperties;
+import com.xdsdata.taskflow.support.KeycloakTestAdmin;
+
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -66,6 +69,11 @@ public class TestcontainersConfiguration {
 	 * Keycloak is reached on its mapped port, which is also the host the browser would use, so the issuer
 	 * in the tokens it mints is the one the application is told to expect.
 	 */
+	@Bean
+	KeycloakTestAdmin keycloakTestAdmin(AppProperties properties) {
+		return new KeycloakTestAdmin(properties.keycloak());
+	}
+
 	@Bean
 	DynamicPropertyRegistrar keycloakProperties(GenericContainer<?> keycloakContainer) {
 		return registry -> {

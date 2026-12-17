@@ -1,31 +1,25 @@
 package com.xdsdata.taskflow.support;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import com.jayway.jsonpath.JsonPath;
 import com.xdsdata.taskflow.TestcontainersConfiguration;
+import com.xdsdata.taskflow.auth.AccountSecurity;
 import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.users.UserService;
-import jakarta.servlet.http.Cookie;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -39,9 +33,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Base class for API integration tests: the whole application against PostgreSQL 18 in Testcontainers,
- * driven through MockMvc. All tests share one application context and database, so every test creates its
- * own users (unique emails) and never depends on global counts.
+ * Base class for API integration tests: the whole application against PostgreSQL 18 and Keycloak in
+ * Testcontainers, driven through MockMvc. All tests share one application context, database and realm, so
+ * every test creates its own users (unique emails) and never depends on global counts.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,10 +45,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public abstract class IntegrationTest {
 
 	protected static final String PASSWORD = "Sup3r-secret!";
-
-	protected static final String REFRESH_COOKIE = "tf_refresh";
-
-	private static final Pattern RESET_TOKEN = Pattern.compile("reset-password\\?token=([A-Za-z0-9_-]+)");
 
 	@Autowired
 	protected MockMvc mvc;
@@ -66,7 +56,10 @@ public abstract class IntegrationTest {
 	protected UserService users;
 
 	@Autowired
-	protected PasswordEncoder passwordEncoder;
+	protected AccountSecurity accounts;
+
+	@Autowired
+	protected KeycloakTestAdmin keycloak;
 
 	// ---- users and sessions ----
 
@@ -74,31 +67,31 @@ public abstract class IntegrationTest {
 		return name.toLowerCase().replace(' ', '.') + "." + UUID.randomUUID().toString().substring(0, 8) + "@test.local";
 	}
 
-	/** Registers through the API (self-registration role) and signs in. */
+	/** Signs up through Keycloak, which grants no TaskFlow role, and signs in; the default role applies. */
 	protected Session register(String name) throws Exception {
 		String email = uniqueEmail(name);
-		mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("name", name, "email", email, "password", PASSWORD, "confirmPassword", PASSWORD))))
-			.andExpect(status().isCreated());
+		keycloak.createSelfRegisteredAccount(name, email, PASSWORD);
 		return login(email, PASSWORD);
 	}
 
-	/** Creates an account with a given global role directly (IT Managers cannot self-register). */
+	/** Creates an account with a given global role the way an IT Manager does, and signs in. */
 	protected Session createUser(String name, Role role) throws Exception {
 		String email = uniqueEmail(name);
-		users.create(name, email, passwordEncoder.encode(PASSWORD), role, null);
+		accounts.createAccount(name, email, PASSWORD, PASSWORD, role, null);
 		return login(email, PASSWORD);
 	}
 
+	/**
+	 * Obtains an access token from Keycloak, then calls the API once: the TaskFlow profile of a realm
+	 * account is created, or claimed, on its first authenticated request.
+	 */
 	protected Session login(String email, String password) throws Exception {
-		MvcResult result = mvc
-			.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-				.content(toJson(body("email", email, "password", password))))
+		String token = keycloak.signIn(email, password);
+		MvcResult result = mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
 			.andExpect(status().isOk())
 			.andReturn();
-		Cookie refresh = result.getResponse().getCookie(REFRESH_COOKIE);
-		return new Session(read(result, "$.accessToken"), UUID.fromString(read(result, "$.user.id")), email,
-				read(result, "$.user.name"), refresh == null ? null : refresh.getValue());
+		return new Session(token, UUID.fromString(read(result, "$.id")), read(result, "$.email"),
+				read(result, "$.name"));
 	}
 
 	// ---- requests ----
@@ -152,28 +145,6 @@ public abstract class IntegrationTest {
 		mvc.perform(patchAs(actor, "/api/tasks/{id}/move", body("status", status), taskId)).andExpect(status().isOk());
 	}
 
-	// ---- password reset links ----
-
-	/**
-	 * The reset link is sent asynchronously and logged in the test profile; the test class needs
-	 * {@code @ExtendWith(OutputCaptureExtension.class)}.
-	 */
-	protected static String awaitResetToken(CapturedOutput output, String email) throws InterruptedException {
-		Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
-		while (Instant.now().isBefore(deadline)) {
-			for (String line : output.getAll().split("\\R")) {
-				if (line.contains(email)) {
-					Matcher matcher = RESET_TOKEN.matcher(line);
-					if (matcher.find()) {
-						return matcher.group(1);
-					}
-				}
-			}
-			Thread.sleep(100);
-		}
-		throw new AssertionError("No password reset link was logged for " + email);
-	}
-
 	// ---- JSON ----
 
 	/** Builds a JSON object from alternating keys and values; null values are kept. */
@@ -197,7 +168,7 @@ public abstract class IntegrationTest {
 		return JsonPath.read(result.getResponse().getContentAsString(), path);
 	}
 
-	public record Session(String token, UUID userId, String email, String name, String refreshToken) {
+	public record Session(String token, UUID userId, String email, String name) {
 	}
 
 }
