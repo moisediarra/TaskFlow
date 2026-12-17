@@ -1,5 +1,7 @@
 package com.xdsdata.taskflow.users;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,8 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Public API of the users module. Authorization of account administration (details, role, status,
- * deletion) is the caller's responsibility (the management module).
+ * Public API of the users module: the profile side of an account, whose credentials live in Keycloak.
+ * Authorization of account administration (details, role, status, deletion) is the caller's responsibility
+ * (the management module), as is keeping Keycloak in step (the auth module).
  */
 @Service
 @Transactional(readOnly = true)
@@ -30,10 +33,13 @@ public class UserService {
 
 	private final EntityManager entityManager;
 
-	UserService(UserRepository users, ApplicationEventPublisher events, EntityManager entityManager) {
+	private final Clock clock;
+
+	UserService(UserRepository users, ApplicationEventPublisher events, EntityManager entityManager, Clock clock) {
 		this.users = users;
 		this.events = events;
 		this.entityManager = entityManager;
+		this.clock = clock;
 	}
 
 	public Optional<User> findById(UUID id) {
@@ -48,6 +54,11 @@ public class UserService {
 		return users.findByEmail(Emails.normalize(email));
 	}
 
+	/** Finds the profile of a Keycloak account, by the {@code sub} of its access token. */
+	public Optional<User> findByKeycloakId(String keycloakId) {
+		return users.findByKeycloakId(keycloakId);
+	}
+
 	public Optional<User> findActiveByEmail(String email) {
 		return findByEmail(email).filter(User::isActive);
 	}
@@ -60,12 +71,21 @@ public class UserService {
 		return ProfileDto.from(getById(id));
 	}
 
+	/** @param keycloakId the realm account this profile belongs to */
 	@Transactional
-	public User create(String name, String email, String passwordHash, Role role, String jobTitle) {
+	public User create(String keycloakId, String name, String email, Role role, String jobTitle) {
 		if (users.existsByEmail(Emails.normalize(email))) {
 			throw new ConflictException("EMAIL_TAKEN", "An account with this email already exists.", "email");
 		}
-		return users.save(new User(name, email, passwordHash, role, jobTitle));
+		return users.save(new User(keycloakId, name, email, role, jobTitle));
+	}
+
+	/** Links a profile created before Keycloak, or outside TaskFlow, to its realm account. */
+	@Transactional
+	public User linkToKeycloak(UUID userId, String keycloakId) {
+		User user = getById(userId);
+		user.linkTo(keycloakId);
+		return user;
 	}
 
 	@Transactional
@@ -78,13 +98,24 @@ public class UserService {
 	@Transactional
 	public User updateDetails(UUID userId, String name, String email, String jobTitle) {
 		User user = getById(userId);
-		users.findByEmail(Emails.normalize(email))
-			.filter(other -> !other.getId().equals(userId))
-			.ifPresent(other -> {
-				throw new ConflictException("EMAIL_TAKEN", "An account with this email already exists.", "email");
-			});
+		requireEmailFree(userId, email);
 		user.updateDetails(name, email, jobTitle);
 		return user;
+	}
+
+	/** Takes over an email Keycloak reports for an account whose address was changed outside TaskFlow. */
+	@Transactional
+	public User changeEmail(UUID userId, String email) {
+		User user = getById(userId);
+		requireEmailFree(userId, email);
+		user.changeEmail(email);
+		return user;
+	}
+
+	private void requireEmailFree(UUID userId, String email) {
+		users.findByEmail(Emails.normalize(email)).filter(other -> !other.getId().equals(userId)).ifPresent(other -> {
+			throw new ConflictException("EMAIL_TAKEN", "An account with this email already exists.", "email");
+		});
 	}
 
 	/** Loads the user and locks their row until the transaction ends (see {@link UserRepository#lockById}). */
@@ -94,33 +125,33 @@ public class UserService {
 	}
 
 	/**
-	 * Signs the user out everywhere: tokens carrying the previous session version stop working, and open
-	 * real-time connections are closed after commit. Refresh-token rows are revoked by the auth module.
+	 * Signs the user out everywhere: every access token Keycloak has already issued them stops working, and
+	 * open real-time connections are closed after commit. Their Keycloak sessions are ended by the auth module.
 	 */
 	@Transactional
 	public void endSessions(UUID userId) {
 		User user = getById(userId);
-		if (users.incrementSessionVersion(userId) == 0) {
-			throw new NotFoundException("User");
-		}
-		// Re-read, so a session started later in this transaction (after a password change) gets the new version.
+		users.revokeSessions(userId, clock.instant());
+		// Re-read, so the entity in this transaction carries the moment that was written.
 		entityManager.refresh(user);
 		events.publishEvent(new UserSessionsEnded(userId));
 	}
 
+	/** Whether an access token issued at {@code issuedAt} is from before the user was signed out everywhere. */
+	public boolean isSessionCurrent(User user, Instant issuedAt) {
+		Instant revokedAt = user.getSessionsRevokedAt();
+		return revokedAt == null || issuedAt == null || !issuedAt.isBefore(revokedAt);
+	}
+
 	/**
-	 * Removes the account row. Callers first take the user out of their projects; the database then deletes
-	 * their sessions and notifications, unassigns their tasks and keeps their activity history without a link.
+	 * Removes the account row. Callers first take the user out of their projects and delete their Keycloak
+	 * account; the database then deletes their notifications, unassigns their tasks and keeps their activity
+	 * history without a link.
 	 */
 	@Transactional
 	public void delete(UUID userId) {
 		users.delete(getById(userId));
 		users.flush();
-	}
-
-	@Transactional
-	public void changePasswordHash(UUID userId, String passwordHash) {
-		getById(userId).changePasswordHash(passwordHash);
 	}
 
 	@Transactional
