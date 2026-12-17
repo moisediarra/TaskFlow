@@ -24,9 +24,7 @@ test.describe.serial('responsive layout', () => {
       const context = await browser.newContext({ viewport: { width, height: width < 800 ? 812 : 900 } })
       const page = await context.newPage()
 
-      await page.goto('/login')
-      await expectFits(page, width, '/login', testInfo.outputPath(`${width}-login.png`))
-
+      // The sign-in page is Keycloak's own and is not TaskFlow's layout to check.
       await login(page, email)
       const pages = ['/dashboard', '/projects', `/projects/${projectId}`, `/projects/${projectId}/overview`,
         `/projects/${projectId}/settings`, '/notifications', '/profile']
