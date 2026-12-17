@@ -1,5 +1,6 @@
 package com.xdsdata.taskflow.users.internal;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +19,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
 	Optional<User> findByEmail(String email);
 
+	Optional<User> findByKeycloakId(String keycloakId);
+
 	boolean existsByEmail(String email);
 
 	boolean existsByRoleAndStatus(Role role, UserStatus status);
@@ -30,12 +33,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 	Optional<User> lockById(UUID id);
 
 	/**
-	 * Increments in the database, so two overlapping sign-outs both count; pending changes (a new password
-	 * hash) are written first.
+	 * Written in the database and never moved backwards, so two overlapping sign-outs cannot shorten each
+	 * other; pending changes to the row are written first.
 	 */
 	@Modifying(flushAutomatically = true)
-	@Query("update User u set u.sessionVersion = u.sessionVersion + 1 where u.id = :id")
-	int incrementSessionVersion(UUID id);
+	@Query("update User u set u.sessionsRevokedAt = :at "
+			+ "where u.id = :id and (u.sessionsRevokedAt is null or u.sessionsRevokedAt < :at)")
+	int revokeSessions(UUID id, Instant at);
 
 	/** Locks the matching rows so concurrent role/status changes cannot remove the last IT Manager. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
