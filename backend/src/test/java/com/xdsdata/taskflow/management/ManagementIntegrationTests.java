@@ -93,8 +93,11 @@ class ManagementIntegrationTests extends IntegrationTest {
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("CANNOT_CHANGE_SELF"));
 
-		// The demoted user can no longer create projects (roles are re-read on every request).
-		mvc.perform(postAs(target, "/api/projects", body("name", "Too late"))).andExpect(status().isForbidden());
+		// The role is part of the access token, so the demoted user's sessions end and the next one carries
+		// the new role: no more creating projects.
+		mvc.perform(postAs(target, "/api/projects", body("name", "Too late"))).andExpect(status().isUnauthorized());
+		Session demoted = login(target.email(), PASSWORD);
+		mvc.perform(postAs(demoted, "/api/projects", body("name", "Too late"))).andExpect(status().isForbidden());
 		mvc.perform(getAs(itManager, "/api/management/activity-logs?action=USER_ROLE_CHANGED"))
 			.andExpect(jsonPath("$.items[0].metadata.targetUserId").value(target.userId().toString()))
 			.andExpect(jsonPath("$.items[0].metadata.newRole").value("MEMBER"));
