@@ -207,22 +207,9 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 			.content(toJson(body("currentPassword", currentPassword)));
 	}
 
-	private void expectSignInFails(String email, String password) throws Exception {
-		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", email, "password", password)))).andExpect(status().isUnauthorized());
-	}
-
-	private String requestResetLink(CapturedOutput output, String email) throws Exception {
-		mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", email)))).andExpect(status().isAccepted());
-		return awaitResetToken(output, email);
-	}
-
-	private void expectResetLinkRefused(String token) throws Exception {
-		mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("token", token, "password", "Taken-over-1", "confirmPassword", "Taken-over-1"))))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("INVALID_RESET_TOKEN"));
+	/** Keycloak holds the credentials, so whether they still work is a question only it can answer. */
+	private void expectSignInFails(String email, String password) {
+		assertThat(keycloak.canSignIn(email, password)).isFalse();
 	}
 
 }
