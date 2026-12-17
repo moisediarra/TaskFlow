@@ -19,8 +19,9 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 /**
- * A TaskFlow account. Updates write only the changed columns, so concurrent changes to different fields
- * (an IT Manager deactivating someone while they edit their profile) never undo each other.
+ * A TaskFlow account: the profile and the work, for a person whose credentials live in Keycloak. Updates
+ * write only the changed columns, so concurrent changes to different fields (an IT Manager deactivating
+ * someone while they edit their profile) never undo each other.
  */
 @Entity
 @Table(name = "users")
@@ -31,14 +32,18 @@ public class User {
 	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
+	/**
+	 * The {@code sub} of the Keycloak account this profile belongs to. Null only for a profile that predates
+	 * Keycloak; it is filled in when its owner first signs in with a verified matching email.
+	 */
+	@Column(name = "keycloak_id", length = 36, unique = true)
+	private String keycloakId;
+
 	@Column(nullable = false, length = 100)
 	private String name;
 
 	@Column(nullable = false, length = 254, unique = true)
 	private String email;
-
-	@Column(name = "password_hash", nullable = false, length = 100)
-	private String passwordHash;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -55,11 +60,11 @@ public class User {
 	private String avatar;
 
 	/**
-	 * Stamped into every access and refresh token; incrementing it (UserService#endSessions) signs the user
-	 * out everywhere.
+	 * When this person was last signed out everywhere (UserService#endSessions). Access tokens Keycloak
+	 * issued before that moment are refused, which closes the gap until the token would expire on its own.
 	 */
-	@Column(name = "session_version", nullable = false)
-	private int sessionVersion;
+	@Column(name = "sessions_revoked_at")
+	private Instant sessionsRevokedAt;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
@@ -72,12 +77,17 @@ public class User {
 	protected User() {
 	}
 
-	public User(String name, String email, String passwordHash, Role role, String jobTitle) {
+	public User(String keycloakId, String name, String email, Role role, String jobTitle) {
+		this.keycloakId = keycloakId;
 		this.name = name.trim();
 		this.email = Emails.normalize(email);
-		this.passwordHash = passwordHash;
 		this.role = role;
 		this.jobTitle = blankToNull(jobTitle);
+	}
+
+	/** Claims the profile for a Keycloak account, for a row created before Keycloak or outside TaskFlow. */
+	public void linkTo(String keycloakId) {
+		this.keycloakId = keycloakId;
 	}
 
 	public void updateProfile(String name, String jobTitle) {
@@ -91,8 +101,8 @@ public class User {
 		this.email = Emails.normalize(email);
 	}
 
-	public void changePasswordHash(String passwordHash) {
-		this.passwordHash = passwordHash;
+	public void changeEmail(String email) {
+		this.email = Emails.normalize(email);
 	}
 
 	public void changeRole(Role role) {
@@ -101,6 +111,11 @@ public class User {
 
 	public void changeStatus(UserStatus status) {
 		this.status = status;
+	}
+
+	/** Refuses every access token issued up to {@code at}; see {@link #sessionsRevokedAt}. */
+	public void revokeSessions(Instant at) {
+		this.sessionsRevokedAt = at;
 	}
 
 	public boolean isActive() {
@@ -119,16 +134,16 @@ public class User {
 		return id;
 	}
 
+	public String getKeycloakId() {
+		return keycloakId;
+	}
+
 	public String getName() {
 		return name;
 	}
 
 	public String getEmail() {
 		return email;
-	}
-
-	public String getPasswordHash() {
-		return passwordHash;
 	}
 
 	public Role getRole() {
@@ -147,8 +162,8 @@ public class User {
 		return avatar;
 	}
 
-	public int getSessionVersion() {
-		return sessionVersion;
+	public Instant getSessionsRevokedAt() {
+		return sessionsRevokedAt;
 	}
 
 	public Instant getCreatedAt() {
