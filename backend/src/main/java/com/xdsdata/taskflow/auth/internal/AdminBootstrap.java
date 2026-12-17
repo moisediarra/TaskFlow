@@ -1,7 +1,10 @@
 package com.xdsdata.taskflow.auth.internal;
 
+import java.util.Optional;
+
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.error.ApiException;
 import com.xdsdata.taskflow.users.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,12 +12,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Self-registration never grants IT Manager rights, so the first IT Manager is created from
- * APP_BOOTSTRAP_ADMIN_EMAIL / APP_BOOTSTRAP_ADMIN_PASSWORD while no active IT Manager exists.
+ * APP_BOOTSTRAP_ADMIN_EMAIL / APP_BOOTSTRAP_ADMIN_PASSWORD while no active IT Manager exists. The account is
+ * created in Keycloak and in TaskFlow together; if Keycloak already has one with that email, its existing
+ * password is kept and only the TaskFlow profile is added.
  */
 @Component
 @Order(1)
@@ -24,13 +29,20 @@ class AdminBootstrap implements ApplicationRunner {
 
 	private final UserService users;
 
-	private final PasswordEncoder passwordEncoder;
+	private final KeycloakAdminClient keycloak;
+
+	private final KeycloakAccounts accounts;
+
+	private final TransactionTemplate transaction;
 
 	private final AppProperties properties;
 
-	AdminBootstrap(UserService users, PasswordEncoder passwordEncoder, AppProperties properties) {
+	AdminBootstrap(UserService users, KeycloakAdminClient keycloak, KeycloakAccounts accounts,
+			TransactionTemplate transaction, AppProperties properties) {
 		this.users = users;
-		this.passwordEncoder = passwordEncoder;
+		this.keycloak = keycloak;
+		this.accounts = accounts;
+		this.transaction = transaction;
 		this.properties = properties;
 	}
 
@@ -41,7 +53,8 @@ class AdminBootstrap implements ApplicationRunner {
 		String password = bootstrap == null ? null : bootstrap.adminPassword();
 		if (email == null || email.isBlank() || password == null || password.isBlank()) {
 			if (!users.anyItManagerExists()) {
-				log.warn("No IT Manager account exists. Set APP_BOOTSTRAP_ADMIN_EMAIL and APP_BOOTSTRAP_ADMIN_PASSWORD to create one.");
+				log.warn("No IT Manager account exists. Set APP_BOOTSTRAP_ADMIN_EMAIL and "
+						+ "APP_BOOTSTRAP_ADMIN_PASSWORD to create one.");
 			}
 			return;
 		}
@@ -63,9 +76,31 @@ class AdminBootstrap implements ApplicationRunner {
 		if (password.length() < PasswordPolicy.MIN_LENGTH) {
 			throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.");
 		}
-		String name = bootstrap.adminName() == null || bootstrap.adminName().isBlank() ? "IT Manager" : bootstrap.adminName();
-		users.create(name, email, passwordEncoder.encode(password), Role.IT_MANAGER, "IT Manager");
-		log.info("Created the IT Manager account {}", email);
+		String name = bootstrap.adminName() == null || bootstrap.adminName().isBlank() ? "IT Manager"
+				: bootstrap.adminName();
+		try {
+			create(name, email, password);
+			log.info("Created the IT Manager account {}", email);
+		}
+		catch (ApiException ex) {
+			// A Keycloak that is not up yet must not stop TaskFlow from starting; the next start retries.
+			log.error("Could not create the IT Manager account {}: {}", email, ex.getMessage());
+		}
+	}
+
+	private void create(String name, String email, String password) {
+		transaction.executeWithoutResult(status -> {
+			Optional<String> existing = keycloak.findIdByEmail(email);
+			if (existing.isPresent()) {
+				log.info("Keycloak already has an account for {}; keeping its password and adding the TaskFlow "
+						+ "profile.", email);
+				keycloak.assignRealmRole(existing.get(), Role.IT_MANAGER, null);
+				users.create(existing.get(), name, email, Role.IT_MANAGER, "IT Manager");
+				return;
+			}
+			String keycloakId = accounts.createAccount(name, email, password, Role.IT_MANAGER);
+			users.create(keycloakId, name, email, Role.IT_MANAGER, "IT Manager");
+		});
 	}
 
 }

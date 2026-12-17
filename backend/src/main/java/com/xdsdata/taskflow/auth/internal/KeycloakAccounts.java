@@ -117,7 +117,7 @@ public class KeycloakAccounts {
 			TransactionSynchronizationManager.registerSynchronization(synchronization);
 		}
 		else {
-			// No transaction to follow: the caller is on its own, which only happens outside the services.
+			// No transaction to follow: an after-commit action is due now, and there is no rollback to undo.
 			synchronization.afterCommit();
 		}
 	}
