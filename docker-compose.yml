@@ -56,7 +56,7 @@ services:
       # Keycloak images carry no curl or wget; this is the health check its own documentation suggests.
       test:
         - CMD-SHELL
-        - 'exec 3<>/dev/tcp/127.0.0.1/9000; echo -e "GET /auth/health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n" >&3; cat <&3 | grep -q UP'| grep -q UP
+        - 'exec 3<>/dev/tcp/127.0.0.1/9000; echo -e "GET /auth/health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n" >&3; cat <&3 | grep -q UP'
       interval: 10s
       timeout: 5s
       retries: 30
