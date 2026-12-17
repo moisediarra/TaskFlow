@@ -1,0 +1,15 @@
+import { chromium } from '@playwright/test'
+const browser = await chromium.launch()
+const page = await browser.newPage()
+page.on('console', (m) => console.log(`[console.${m.type()}]`, m.text().slice(0, 300)))
+page.on('pageerror', (e) => console.log('[pageerror]', String(e).slice(0, 300)))
+page.on('requestfailed', (r) => console.log('[failed]', r.url().slice(0, 140), r.failure()?.errorText))
+page.on('response', (r) => {
+  const u = r.url()
+  if (u.includes('/auth/') || u.includes('silent') || u.includes('/api/auth')) console.log('[resp]', r.status(), u.slice(0, 160))
+})
+await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' })
+await page.waitForTimeout(8000)
+console.log('--- final url:', page.url())
+console.log('--- body text:', (await page.locator('body').innerText()).slice(0, 200).replace(/\n/g, ' | '))
+await browser.close()
