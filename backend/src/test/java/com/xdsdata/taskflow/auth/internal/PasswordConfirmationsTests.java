@@ -11,8 +11,6 @@ import com.xdsdata.taskflow.users.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
-
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -21,7 +19,9 @@ import static org.mockito.Mockito.when;
 /** A stolen session can't be used to guess the password behind the "confirm with your password" checks. */
 class PasswordConfirmationsTests {
 
-	private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+	private static final String EMAIL = "someone@taskflow.local";
+
+	private final KeycloakTokens keycloak = mock(KeycloakTokens.class);
 
 	private final User user = mock(User.class);
 
@@ -31,10 +31,10 @@ class PasswordConfirmationsTests {
 	void setUp() {
 		AppProperties properties = mock(AppProperties.class);
 		when(properties.rateLimitEnabled()).thenReturn(true);
-		confirmations = new PasswordConfirmations(passwordEncoder, new RateLimiter(Clock.systemUTC(), properties));
+		confirmations = new PasswordConfirmations(keycloak, new RateLimiter(Clock.systemUTC(), properties));
 		when(user.getId()).thenReturn(UUID.randomUUID());
-		when(user.getPasswordHash()).thenReturn("hash");
-		when(passwordEncoder.matches("right", "hash")).thenReturn(true);
+		when(user.getEmail()).thenReturn(EMAIL);
+		when(keycloak.passwordMatches(EMAIL, "right")).thenReturn(true);
 	}
 
 	@Test

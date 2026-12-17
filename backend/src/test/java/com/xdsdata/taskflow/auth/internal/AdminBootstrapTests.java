@@ -6,19 +6,18 @@ import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,29 +29,46 @@ class AdminBootstrapTests {
 
 	private static final String EMAIL = "first.admin@taskflow.local";
 
+	private static final String KEYCLOAK_ID = "7f0e1a3c-0000-4000-8000-000000000001";
+
 	@Mock
 	private UserService users;
 
 	@Mock
-	private PasswordEncoder passwordEncoder;
+	private KeycloakAdminClient keycloak;
+
+	@Mock
+	private KeycloakAccounts accounts;
 
 	@Mock
 	private AppProperties properties;
 
-	@BeforeEach
-	void setUp() {
-		lenient().when(passwordEncoder.encode(anyString())).thenReturn("hash");
-	}
-
 	@Test
-	void createsTheFirstItManagerOnAFreshDatabase() {
+	void createsTheFirstItManagerInKeycloakAndInTaskFlow() {
 		configure("Long-enough-1");
 		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
 		when(users.anyItManagerExists()).thenReturn(false);
+		when(keycloak.findIdByEmail(EMAIL)).thenReturn(Optional.empty());
+		when(accounts.createAccount("IT Manager", EMAIL, "Long-enough-1", Role.IT_MANAGER)).thenReturn(KEYCLOAK_ID);
 
 		bootstrap().run(null);
 
-		verify(users).create("IT Manager", EMAIL, "hash", Role.IT_MANAGER, "IT Manager");
+		verify(users).create(KEYCLOAK_ID, "IT Manager", EMAIL, Role.IT_MANAGER, "IT Manager");
+	}
+
+	/** A Keycloak account that is already there keeps its password; only the profile is missing. */
+	@Test
+	void adoptsAKeycloakAccountThatAlreadyExists() {
+		configure("Long-enough-1");
+		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
+		when(users.anyItManagerExists()).thenReturn(false);
+		when(keycloak.findIdByEmail(EMAIL)).thenReturn(Optional.of(KEYCLOAK_ID));
+
+		bootstrap().run(null);
+
+		verify(keycloak).assignRealmRole(KEYCLOAK_ID, Role.IT_MANAGER, null);
+		verify(users).create(KEYCLOAK_ID, "IT Manager", EMAIL, Role.IT_MANAGER, "IT Manager");
+		verify(accounts, never()).createAccount(any(), any(), any(), any());
 	}
 
 	@Test
@@ -83,7 +99,7 @@ class AdminBootstrapTests {
 		when(users.anyItManagerExists()).thenReturn(false);
 
 		assertThatThrownBy(() -> bootstrap().run(null)).isInstanceOf(IllegalStateException.class);
-		verify(users, never()).create(any(), eq(EMAIL), any(), any(), any());
+		verify(users, never()).create(any(), anyString(), eq(EMAIL), any(), any());
 	}
 
 	private void configure(String password) {
@@ -91,7 +107,13 @@ class AdminBootstrapTests {
 	}
 
 	private AdminBootstrap bootstrap() {
-		return new AdminBootstrap(users, passwordEncoder, properties);
+		TransactionTemplate transaction = mock(TransactionTemplate.class);
+		org.mockito.Mockito.lenient().doAnswer(invocation -> {
+			invocation.<java.util.function.Consumer<org.springframework.transaction.TransactionStatus>>getArgument(0)
+				.accept(new SimpleTransactionStatus());
+			return null;
+		}).when(transaction).executeWithoutResult(any());
+		return new AdminBootstrap(users, keycloak, accounts, transaction, properties);
 	}
 
 }
