@@ -94,63 +94,26 @@ function ProfileForm() {
   )
 }
 
-function PasswordForm() {
-  const { startSession } = useAuth()
-  const [formError, setFormError] = useState<string | null>(null)
-  const {
-    register,
-    handleSubmit,
-    setError,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<ChangePasswordValues>({
-    resolver: zodResolver(changePasswordSchema),
-    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
-  })
-
-  const onSubmit = handleSubmit(async (values) => {
-    setFormError(null)
-    try {
-      startSession(await authApi.changePassword(values))
-      reset()
-      toast.success('Password changed. Your other devices were signed out.')
-    } catch (error) {
-      if (!applyFieldErrors(error, setError, ['currentPassword', 'newPassword', 'confirmPassword'])) {
-        setFormError(errorMessage(error))
-      }
-    }
-  })
-
+/** Password and sign-in email live in Keycloak, which has its own screens for them (claude.md §4). */
+function SignInCard() {
+  const { accountUrl } = useAuth()
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section className="grid gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div>
-        <h2 className="font-semibold">Password</h2>
-        <p className="text-sm text-muted-foreground">Changing it signs you out everywhere else.</p>
-      </div>
-      <FormError message={formError} />
-      <FormField label="Current password" htmlFor="current-password" error={errors.currentPassword?.message}>
-        <Input id="current-password" type="password" autoComplete="current-password" aria-invalid={!!errors.currentPassword} {...register('currentPassword')} />
-      </FormField>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="New password" htmlFor="new-password" error={errors.newPassword?.message}>
-          <Input id="new-password" type="password" autoComplete="new-password" aria-invalid={!!errors.newPassword} {...register('newPassword')} />
-        </FormField>
-        <FormField label="Confirm new password" htmlFor="confirm-new-password" error={errors.confirmPassword?.message}>
-          <Input
-            id="confirm-new-password"
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={!!errors.confirmPassword}
-            {...register('confirmPassword')}
-          />
-        </FormField>
+        <h2 className="font-semibold">Sign-in and password</h2>
+        <p className="text-sm text-muted-foreground">
+          Your password and sign-in email are managed in your account settings. Changing your password there
+          signs you out of TaskFlow everywhere else.
+        </p>
       </div>
       <div>
-        <Button type="submit" variant="outline" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-          Change password
+        <Button asChild variant="outline" disabled={!accountUrl}>
+          <a href={accountUrl ?? '#'} target="_blank" rel="noreferrer noopener">
+            Manage account settings
+            <ExternalLink />
+          </a>
         </Button>
       </div>
-    </form>
+    </section>
   )
 }
