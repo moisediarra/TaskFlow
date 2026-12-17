@@ -25,6 +25,15 @@ export async function newPage(browser: Browser) {
  */
 const SIGN_IN_FORM = '#username'
 
+/**
+ * On every load the app asks Keycloak, in a hidden frame, whether this browser already has a session, and
+ * sends it on to the sign-in page when it does not. Both outcomes end with the loading screen gone, so
+ * that is what tells a test the page it is looking at is the final one.
+ */
+async function settled(page: Page) {
+  await expect(page.getByText('Loading TaskFlow…')).toHaveCount(0, { timeout: 30_000 })
+}
+
 /** True while the browser is sitting on the Keycloak sign-in page. */
 async function awaitingSignIn(page: Page) {
   return page.locator(SIGN_IN_FORM).isVisible().catch(() => false)
@@ -33,6 +42,7 @@ async function awaitingSignIn(page: Page) {
 /** Waits until Keycloak has handed the browser back to TaskFlow. */
 async function expectSignedIn(page: Page) {
   await expect(page).not.toHaveURL(/\/auth\/realms\//)
+  await settled(page)
   await expect(page.locator(SIGN_IN_FORM)).toHaveCount(0)
 }
 
@@ -40,6 +50,7 @@ async function expectSignedIn(page: Page) {
 export async function register(page: Page, name: string, email: string, password = PASSWORD) {
   const [firstName, ...rest] = name.split(' ')
   await page.goto('/')
+  await settled(page)
   await expect(page.locator(SIGN_IN_FORM)).toBeVisible()
   await page.getByRole('link', { name: /register/i }).click()
   await page.locator('#firstName').fill(firstName)
