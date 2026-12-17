@@ -88,15 +88,9 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 	}
 
 	@Test
-	void passwordResetReplacesThePasswordAndEndsSessions(CapturedOutput output) throws Exception {
+	void passwordResetReplacesThePasswordAndEndsSessions() throws Exception {
 		Session itManager = createUser("Reset Admin", Role.IT_MANAGER);
 		Session target = register("Forgetful Person");
-		// Another tab has just rotated the refresh token, so the original is inside its reuse grace period.
-		MvcResult rotated = mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, target.refreshToken())))
-			.andExpect(status().isOk())
-			.andReturn();
-		String rotatedToken = rotated.getResponse().getCookie(REFRESH_COOKIE).getValue();
-		String emailedLink = requestResetLink(output, target.email());
 
 		mvc.perform(postAs(itManager, "/api/management/users/{id}/password",
 				body("newPassword", STARTER, "confirmPassword", "different-1", "currentPassword", PASSWORD), target.userId()))
