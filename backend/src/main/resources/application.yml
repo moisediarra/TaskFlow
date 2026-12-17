@@ -2,7 +2,7 @@ spring:
   application:
     name: TaskFlow
   config:
-    # Local secrets (DB credentials, JWT secret, bootstrap admin) live in backend/.env, which is git-ignored.
+    # Local secrets (DB credentials, Keycloak client secrets, bootstrap admin) live in backend/.env, which is git-ignored.
     import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/taskflow}
@@ -51,21 +51,25 @@ springdoc:
     enabled: ${APP_API_DOCS_ENABLED:false}
 
 app:
+  # Keycloak is the identity provider: it owns credentials, sign-in, registration and password resets.
+  keycloak:
+    # Public realm URL, exactly as it appears in the "iss" claim and as the browser reaches it.
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:5173/auth/realms/taskflow}
+    # How this server reaches Keycloak, without the realm path. Blank means "the same host as issuer-uri".
+    internal-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8091/auth}
+    # Every access token must name this audience; blank turns the check off.
+    audience: ${KEYCLOAK_AUDIENCE:taskflow-api}
+    web-client-id: ${KEYCLOAK_WEB_CLIENT_ID:taskflow-web}
+    admin-client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:taskflow-admin}
+    admin-client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
+    confirm-client-id: ${KEYCLOAK_CONFIRM_CLIENT_ID:taskflow-confirm}
+    confirm-client-secret: ${KEYCLOAK_CONFIRM_CLIENT_SECRET:}
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:5173}
   timezone: ${APP_TIMEZONE:UTC}
-  default-signup-role: ${APP_DEFAULT_SIGNUP_ROLE:PROJECT_OWNER}
-  cookie-secure: ${APP_COOKIE_SECURE:false}
+  # Role for a Keycloak account that carries none of TaskFlow's realm roles.
+  default-role: ${APP_DEFAULT_ROLE:MEMBER}
   rate-limit-enabled: ${APP_RATE_LIMIT_ENABLED:true}
-  jwt:
-    secret: ${JWT_SECRET:}
-    access-token-ttl: 15m
-    refresh-token-ttl: 14d
-  password-reset:
-    token-ttl: 30m
-    # Without SMTP (SPRING_MAIL_HOST), print reset links to the log. Enable for local development only.
-    log-links: ${APP_LOG_RESET_LINKS:false}
-    mail-from: ${APP_MAIL_FROM:TaskFlow <no-reply@taskflow.local>}
   bootstrap:
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
     admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
