@@ -77,9 +77,10 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 			.andExpect(jsonPath("$.email").value(newEmail))
 			.andExpect(jsonPath("$.jobTitle").value("QA Engineer"));
 
+		// The email is the sign-in name, so the old one stops working and the sessions carrying it end.
 		login(newEmail, PASSWORD);
 		expectSignInFails(target.email(), PASSWORD);
-		expectResetLinkRefused(staleLink);
+		mvc.perform(getAs(target, "/api/auth/me")).andExpect(status().isUnauthorized());
 		mvc.perform(getAs(itManager, "/api/management/activity-logs?action=USER_UPDATED&q={q}", "Typo Nmae"))
 			.andExpect(jsonPath("$.items[0].metadata.targetUserId").value(target.userId().toString()))
 			.andExpect(jsonPath("$.items[0].metadata.previousEmail").value(target.email()))
