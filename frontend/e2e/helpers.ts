@@ -78,6 +78,7 @@ export async function login(page: Page, email: string, password = PASSWORD, path
 export async function expectSignInRefused(browser: Browser, email: string, password: string) {
   const page = await newPage(browser)
   await page.goto('/')
+  await settled(page)
   await expect(page.locator(SIGN_IN_FORM)).toBeVisible()
   await page.locator('#username').fill(email)
   await page.locator('#password').fill(password)
