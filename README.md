@@ -140,12 +140,12 @@ What the tests cover:
 - **`user-admin.spec.ts`** has the IT Manager add an account (which then signs in), edit it, reset its password and delete it, all recorded in the activity log. A second test checks the error messages: wrong confirmation password, email already taken, and a project owner who can't be deleted.
 - The workflow, drag and user-admin tests also fail on any Content-Security-Policy violation. Only the nginx build sends a CSP, so run them against Docker to check it.
 - Tests that need an IT Manager (`definition-of-done`, `user-admin` and the management part of `responsive`) are skipped unless `E2E_IT_EMAIL` and `E2E_IT_PASSWORD` are set.
-- A full run signs in as that IT Manager about six times. Sign-in is limited to 10 attempts per account in 15 minutes, so before a second run within 15 minutes, restart the backend (the limit is kept in memory). For a dedicated test stack, you can instead set `APP_RATE_LIMIT_ENABLED=false`.
+- Sign-in attempts are limited by Keycloak (10 failures in 15 minutes temporarily lock an account), and the password re-entry that confirms an IT Manager's changes is limited here as well. A run that only uses correct passwords is unaffected.
 - **Backend integration tests:**
   - A sweep over every endpoint: 401 without a token, and 403 on `/api/management/**` for anyone who isn't an IT Manager.
   - The role × membership permission matrix, plus tampered IDs.
-  - Refresh-token rotation and reuse detection, single-use reset tokens.
-  - Signing out everywhere: after a password change or reset, a deactivation or a deletion, older access tokens, refresh tokens (even within the reuse grace period) and emailed reset links stop working.
+  - Sign-in against a real Keycloak, started with the realm file in Testcontainers: a profile is created on first sign-in, the realm role decides what the account can reach, and a profile from before Keycloak is claimed rather than duplicated.
+  - Signing out everywhere: after a password reset, a new role or sign-in email, a deactivation or a deletion, the access token already issued stops working, and Keycloak refuses the old credentials.
   - Account administration: creation, detail and email edits, password resets, deletion that keeps tasks and history, and the guards for project owners, yourself and the last IT Manager.
   - Activity and notification side effects, deadline deduplication, search scoping and management metrics.
 
@@ -165,13 +165,13 @@ Authorization runs in the backend services. The UI only hides what the backend w
 | Management pages, global search | ✓ | ✗ | ✗ | ✗ |
 | Manage accounts: add, edit name, email and job title, reset password, change role, deactivate or reactivate, delete | ✓ | ✗ | ✗ | ✗ |
 
-- **Self-registration.** New accounts get `PROJECT_OWNER` by default.
+- **Self-registration.** People register on Keycloak's own page. Keycloak grants them no TaskFlow role, so they get `APP_DEFAULT_ROLE` (`PROJECT_OWNER`) until an IT Manager changes it.
 - **Account administration** (Management → Users):
   - Only IT Managers can do it, and every change asks for their own password and is recorded in the activity log. After 10 wrong passwords in 15 minutes, confirmations are refused for a while.
-  - Nobody can change their own role, status or password there, or delete themselves. Your own password is changed from your profile.
+  - Nobody can change their own role, status or password there, or delete themselves. Your own password and sign-in email are changed in Keycloak's account console, linked from your profile.
   - The last active IT Manager can't be demoted, deactivated or deleted.
-  - A new account gets a starting password chosen by the IT Manager, who shares it with the person. They can change it from their profile.
-- **Signing out everywhere.** A password change or reset, a deactivation and a deletion end all of that person's sessions at once: access tokens, refresh tokens and live notification connections.
+  - A new account gets a starting password chosen by the IT Manager, who shares it with the person. They can change it in the account console.
+- **Signing out everywhere.** A password reset, a new role or sign-in email, a deactivation and a deletion end all of that person's sessions at once: their Keycloak sessions, the access tokens already issued, and live notification connections.
 - **Deactivating** blocks sign-in and can be undone. **Deleting** is permanent:
   - It is refused for people who own projects, so their projects keep an owner. Deactivate them instead.
   - The person is removed from their projects first. Their tasks become unassigned and each removal is logged.
