@@ -1,13 +1,8 @@
 import { createBrowserRouter } from 'react-router'
-import { AuthLayout } from '@/features/auth/AuthLayout'
-import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
-import { RequireAuth, RequireGuest, RequireItManager } from '@/features/auth/guards'
-import { LoginPage } from '@/features/auth/LoginPage'
-import { RegisterPage } from '@/features/auth/RegisterPage'
-import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
+import { RequireAuth, RequireItManager } from '@/features/auth/guards'
 import { NotFoundPage, RouteErrorPage } from '@/pages/NotFoundPage'
 
-// The sign-in pages load eagerly; the signed-in app and its pages load on demand, so the login screen stays light.
+// Signing in happens on Keycloak's own pages, so the app has none of its own; everything below loads on demand.
 const page = {
   appLayout: async () => ({ Component: (await import('./AppLayout')).AppLayout }),
   home: async () => ({ Component: (await import('./HomeRedirect')).HomeRedirect }),
@@ -33,20 +28,6 @@ export const router = createBrowserRouter([
   {
     errorElement: <RouteErrorPage />,
     children: [
-      {
-        element: <RequireGuest />,
-        children: [
-          {
-            element: <AuthLayout />,
-            children: [
-              { path: '/login', element: <LoginPage /> },
-              { path: '/register', element: <RegisterPage /> },
-              { path: '/forgot-password', element: <ForgotPasswordPage /> },
-              { path: '/reset-password', element: <ResetPasswordPage /> },
-            ],
-          },
-        ],
-      },
       {
         element: <RequireAuth />,
         children: [
