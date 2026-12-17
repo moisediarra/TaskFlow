@@ -1,11 +1,10 @@
 package com.xdsdata.taskflow.notifications.internal;
 
 import java.security.Principal;
-import java.util.UUID;
 
-import com.xdsdata.taskflow.auth.SessionVersions;
-import com.xdsdata.taskflow.users.User;
-import com.xdsdata.taskflow.users.UserService;
+import com.xdsdata.taskflow.auth.AccessTokens;
+import com.xdsdata.taskflow.common.AuthUser;
+import com.xdsdata.taskflow.common.error.UnauthorizedException;
 
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -14,30 +13,24 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 
 /**
- * Authenticates the STOMP CONNECT frame with the same access token as the REST API (browsers cannot send an
- * Authorization header on the WebSocket handshake). A client may only subscribe to its own notification queue
- * and may never send messages.
+ * Authenticates the STOMP CONNECT frame with the same Keycloak access token as the REST API (browsers cannot
+ * send an Authorization header on the WebSocket handshake). A client may only subscribe to its own
+ * notification queue and may never send messages.
  */
 @Component
 class StompAuthInterceptor implements ChannelInterceptor {
 
 	static final String SUBSCRIPTION = "/user" + NotificationPush.USER_QUEUE;
 
-	private final JwtDecoder jwtDecoder;
-
-	private final UserService users;
+	private final AccessTokens accessTokens;
 
 	private final LiveConnections liveConnections;
 
-	StompAuthInterceptor(JwtDecoder jwtDecoder, UserService users, LiveConnections liveConnections) {
-		this.jwtDecoder = jwtDecoder;
-		this.users = users;
+	StompAuthInterceptor(AccessTokens accessTokens, LiveConnections liveConnections) {
+		this.accessTokens = accessTokens;
 		this.liveConnections = liveConnections;
 	}
 
@@ -63,31 +56,16 @@ class StompAuthInterceptor implements ChannelInterceptor {
 	}
 
 	private Principal authenticate(String sessionId, String authorization) {
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			throw new MessageDeliveryException("Missing access token");
-		}
-		Jwt jwt;
+		AuthUser user;
 		try {
-			jwt = jwtDecoder.decode(authorization.substring("Bearer ".length()));
+			// The connection is recorded as soon as its owner is known, before the rest of the checks: one
+			// racing a sign-out is then either refused by them or closed by the sign-out itself.
+			user = accessTokens.authenticate(authorization, userId -> liveConnections.claimedBy(sessionId, userId));
 		}
-		catch (JwtException ex) {
-			throw new MessageDeliveryException("Invalid access token");
+		catch (UnauthorizedException ex) {
+			throw new MessageDeliveryException(ex.getMessage());
 		}
-		UUID userId;
-		try {
-			userId = UUID.fromString(jwt.getSubject());
-		}
-		catch (RuntimeException ex) {
-			throw new MessageDeliveryException("Invalid access token");
-		}
-		liveConnections.claimedBy(sessionId, userId);
-		User user = users.findById(userId)
-			.filter(User::isActive)
-			.orElseThrow(() -> new MessageDeliveryException("Account is not active"));
-		if (!SessionVersions.isCurrent(jwt, user)) {
-			throw new MessageDeliveryException("Session ended");
-		}
-		return new StompPrincipal(userId.toString());
+		return new StompPrincipal(user.id().toString());
 	}
 
 	/** The principal name is the user id, which is what notifications are addressed to. */
