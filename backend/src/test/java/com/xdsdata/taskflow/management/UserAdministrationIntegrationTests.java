@@ -5,16 +5,12 @@ import java.util.UUID;
 
 import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.support.IntegrationTest;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -23,7 +19,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The IT Manager creates, edits, resets and deletes accounts; every change is confirmed and audited. */
-@ExtendWith(OutputCaptureExtension.class)
 class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	private static final String STARTER = "Starter-pass-1";
