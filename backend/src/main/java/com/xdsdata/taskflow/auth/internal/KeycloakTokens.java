@@ -100,7 +100,7 @@ class KeycloakTokens {
 				.accept(MediaType.APPLICATION_JSON)
 				.body(form)
 				.exchange((request, response) -> response.getStatusCode().is2xxSuccessful()
-						? response.bodyTo(TokenResponse.class) : onError.apply(response.getStatusCode()), false);
+						? response.bodyTo(TokenResponse.class) : onError.apply(response.getStatusCode()));
 		}
 		catch (RestClientException ex) {
 			log.warn("Could not reach the identity provider at {}", keycloak.tokenUri(), ex);
@@ -131,8 +131,8 @@ class KeycloakTokens {
 	private record CachedToken(String value, Instant expiresAt) {
 	}
 
-	@SuppressWarnings("checkstyle:MemberName")
-	private record TokenResponse(String access_token, long expires_in) {
+	/** Field names are those of the OAuth 2 token response. */
+	record TokenResponse(String access_token, long expires_in) {
 	}
 
 }
