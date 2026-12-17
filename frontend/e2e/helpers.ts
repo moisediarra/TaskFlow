@@ -65,6 +65,7 @@ export async function register(page: Page, name: string, email: string, password
 /** Signs in through Keycloak. A browser that already has a session is simply let through. */
 export async function login(page: Page, email: string, password = PASSWORD, path = '/') {
   await page.goto(path)
+  await settled(page)
   if (await awaitingSignIn(page)) {
     await page.locator('#username').fill(email)
     await page.locator('#password').fill(password)
