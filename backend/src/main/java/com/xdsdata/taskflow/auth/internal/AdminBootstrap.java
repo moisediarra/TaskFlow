@@ -92,6 +92,36 @@ class AdminBootstrap implements ApplicationRunner {
 		}
 	}
 
+	/** An IT Manager from before Keycloak: the profile is here, but there is nothing to sign in with yet. */
+	private boolean needsKeycloakAccount(User profile) {
+		return profile.getKeycloakId() == null && profile.getRole() == Role.IT_MANAGER && profile.isActive();
+	}
+
+	/**
+	 * Gives that profile the Keycloak account it is missing, so an installation that predates Keycloak can
+	 * still be signed in to. The password from the environment is used only when Keycloak has no account for
+	 * the address yet; an existing one keeps its own.
+	 */
+	private void adopt(User profile, String password) {
+		String email = profile.getEmail();
+		try {
+			transaction.executeWithoutResult(status -> {
+				String keycloakId = keycloak.findIdByEmail(email).orElseGet(() -> {
+					if (password.length() < PasswordPolicy.MIN_LENGTH) {
+						throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.");
+					}
+					return accounts.createAccount(profile.getName(), email, password, Role.IT_MANAGER);
+				});
+				keycloak.assignRealmRole(keycloakId, Role.IT_MANAGER, null);
+				users.linkToKeycloak(profile.getId(), keycloakId);
+			});
+			log.info("Linked the IT Manager account {} to Keycloak", email);
+		}
+		catch (ApiException ex) {
+			log.error("Could not link the IT Manager account {} to Keycloak: {}", email, ex.getMessage());
+		}
+	}
+
 	private void create(String name, String email, String password) {
 		transaction.executeWithoutResult(status -> {
 			Optional<String> existing = keycloak.findIdByEmail(email);
