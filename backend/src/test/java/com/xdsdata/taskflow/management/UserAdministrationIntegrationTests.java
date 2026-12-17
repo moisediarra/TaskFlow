@@ -58,13 +58,11 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 	}
 
 	@Test
-	void itManagerCorrectsDetailsIncludingTheSignInEmail(CapturedOutput output) throws Exception {
+	void itManagerCorrectsDetailsIncludingTheSignInEmail() throws Exception {
 		Session itManager = createUser("Details Admin", Role.IT_MANAGER);
 		Session target = register("Typo Nmae");
 		Session other = register("Someone Else");
 		String newEmail = uniqueEmail("typo name");
-		// A reset link already went to the old (mistyped) address.
-		String staleLink = requestResetLink(output, target.email());
 
 		mvc.perform(putAs(itManager, "/api/management/users/{id}",
 				body("name", "Typo Name", "email", other.email(), "jobTitle", "", "currentPassword", PASSWORD),
