@@ -131,7 +131,9 @@ public class UserService {
 	@Transactional
 	public void endSessions(UUID userId) {
 		User user = getById(userId);
-		users.revokeSessions(userId, clock.instant());
+		// Truncated to the second, the precision a token's "issued at" has: otherwise the token someone gets
+		// by signing in again straight away would look older than the sign-out and be refused.
+		users.revokeSessions(userId, clock.instant().truncatedTo(ChronoUnit.SECONDS));
 		// Re-read, so the entity in this transaction carries the moment that was written.
 		entityManager.refresh(user);
 		events.publishEvent(new UserSessionsEnded(userId));
