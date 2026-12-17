@@ -47,7 +47,7 @@ public class TestcontainersConfiguration {
 		if (!Files.isRegularFile(realm)) {
 			throw new IllegalStateException("The TaskFlow realm file is missing: " + realm);
 		}
-		return new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8"))
+		return new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8.3"))
 			.withCommand("start-dev", "--import-realm")
 			.withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
 			.withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")

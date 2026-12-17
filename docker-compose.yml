@@ -28,7 +28,7 @@ services:
   # Identity provider: owns credentials, sign-in, registration and password resets.
   # The TaskFlow realm (clients, roles) is imported on first start from docker/keycloak.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8
+    image: quay.io/keycloak/keycloak:26.8.3
     command: ["start-dev", "--import-realm"]
     depends_on:
       db:
