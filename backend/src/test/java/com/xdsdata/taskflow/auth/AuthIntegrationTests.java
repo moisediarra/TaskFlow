@@ -2,175 +2,85 @@ package com.xdsdata.taskflow.auth;
 
 import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.support.IntegrationTest;
-import jakarta.servlet.http.Cookie;
+import com.xdsdata.taskflow.users.User;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.http.HttpHeaders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ExtendWith(OutputCaptureExtension.class)
+/**
+ * Sign-in through Keycloak: how a realm account becomes a TaskFlow profile, where its role comes from, and
+ * what stops working the moment an IT Manager takes a session away.
+ */
 class AuthIntegrationTests extends IntegrationTest {
 
 	@Test
-	void registrationCreatesProjectOwnerAndLoginStartsASession() throws Exception {
-		String email = uniqueEmail("Jane Owner");
-		mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("name", "Jane Owner", "email", email.toUpperCase(), "password", PASSWORD,
-					"confirmPassword", PASSWORD))))
-			.andExpect(status().isCreated())
-			.andExpect(jsonPath("$.email").value(email))
+	void theSignInSettingsAreServedWithoutAToken() throws Exception {
+		mvc.perform(get("/api/auth/config"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.realm").value("taskflow"))
+			.andExpect(jsonPath("$.clientId").value("taskflow-web"))
+			.andExpect(jsonPath("$.authServerUrl").isNotEmpty())
+			.andExpect(jsonPath("$.accountUrl").isNotEmpty());
+	}
+
+	@Test
+	void signingUpThroughKeycloakCreatesAProfileWithTheDefaultRole() throws Exception {
+		Session user = register("Jane Newcomer");
+
+		mvc.perform(getAs(user, "/api/auth/me"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.email").value(user.email()))
+			.andExpect(jsonPath("$.name").value("Jane Newcomer"))
+			// Keycloak grants no TaskFlow role on registration, so app.default-role applies.
 			.andExpect(jsonPath("$.role").value("PROJECT_OWNER"))
+			.andExpect(jsonPath("$.status").value("ACTIVE"))
 			.andExpect(jsonPath("$.passwordHash").doesNotExist());
 
-		MvcResult login = mvc
-			.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-				.content(toJson(body("email", email, "password", PASSWORD))))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.accessToken").isNotEmpty())
-			.andExpect(jsonPath("$.expiresIn").value(900))
-			.andReturn();
-		Cookie refresh = login.getResponse().getCookie(REFRESH_COOKIE);
-		assertThat(refresh).isNotNull();
-		assertThat(refresh.isHttpOnly()).isTrue();
-		assertThat(refresh.getPath()).isEqualTo("/api/auth");
-		assertThat(login.getResponse().getHeader("Set-Cookie")).contains("SameSite=Strict");
+		User profile = users.getById(user.userId());
+		assertThat(profile.getKeycloakId()).isNotBlank();
+	}
+
+	@Test
+	void theRealmRoleDecidesWhatTheAccountCanReach() throws Exception {
+		Session itManager = createUser("Ida Manager", Role.IT_MANAGER);
+		Session member = createUser("Mark Member", Role.MEMBER);
+
+		mvc.perform(getAs(itManager, "/api/auth/me")).andExpect(jsonPath("$.role").value("IT_MANAGER"));
+		mvc.perform(getAs(itManager, "/api/management/overview")).andExpect(status().isOk());
+
+		mvc.perform(getAs(member, "/api/auth/me")).andExpect(jsonPath("$.role").value("MEMBER"));
+		mvc.perform(getAs(member, "/api/management/overview")).andExpect(status().isForbidden());
+	}
+
+	/** A profile that predates Keycloak is claimed by the realm account with its address, not duplicated. */
+	@Test
+	void anExistingProfileIsClaimedByItsKeycloakAccount() throws Exception {
+		String email = uniqueEmail("Olivia Older");
+		User existing = users.create(null, "Olivia Older", email, Role.MEMBER, "Analyst");
+		keycloak.createSelfRegisteredAccount("Olivia Older", email, PASSWORD);
 
 		Session session = login(email, PASSWORD);
-		mvc.perform(getAs(session, "/api/auth/me")).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email));
+
+		assertThat(session.userId()).isEqualTo(existing.getId());
+		User claimed = users.getById(existing.getId());
+		assertThat(claimed.getKeycloakId()).isNotBlank();
+		assertThat(claimed.getJobTitle()).isEqualTo("Analyst");
+		// Keycloak decides the role, and it grants none here, so the default takes over from MEMBER.
+		assertThat(claimed.getRole()).isEqualTo(Role.PROJECT_OWNER);
 	}
 
 	@Test
-	void registrationValidatesFieldsAndRejectsDuplicates() throws Exception {
-		Session existing = register("Taken Name");
-		mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("name", "Someone", "email", existing.email(), "password", PASSWORD, "confirmPassword",
-					PASSWORD))))
-			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value("EMAIL_TAKEN"))
-			.andExpect(jsonPath("$.fieldErrors.email").exists());
-
-		mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("name", "Mismatch", "email", uniqueEmail("mismatch"), "password", PASSWORD,
-					"confirmPassword", "different-password"))))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-			.andExpect(jsonPath("$.fieldErrors.confirmPassword").value("Passwords do not match."));
-
-		mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("name", "", "email", "not-an-email", "password", "short", "confirmPassword", "short"))))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors.name").exists())
-			.andExpect(jsonPath("$.fieldErrors.email").exists());
-	}
-
-	@Test
-	void invalidLoginGetsTheSameGenericAnswer() throws Exception {
-		Session user = register("Login Tester");
-		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", user.email(), "password", "wrong-password"))))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
-			.andExpect(jsonPath("$.detail").value("Invalid email or password."));
-		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", uniqueEmail("nobody"), "password", "whatever-password"))))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
-	}
-
-	@Test
-	void refreshRotatesTheCookieAndRevokedTokensStopWorking() throws Exception {
-		Session session = register("Refresh Tester");
-
-		MvcResult rotated = mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, session.refreshToken())))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.accessToken").isNotEmpty())
-			.andExpect(jsonPath("$.user.email").value(session.email()))
-			.andReturn();
-		String next = rotated.getResponse().getCookie(REFRESH_COOKIE).getValue();
-		assertThat(next).isNotEqualTo(session.refreshToken());
-
-		// A second tab presenting the just-rotated token within the grace period still gets an access token.
-		mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, session.refreshToken())))
-			.andExpect(status().isOk())
-			.andExpect(header().doesNotExist("Set-Cookie"));
-
-		mvc.perform(post("/api/auth/logout").cookie(new Cookie(REFRESH_COOKIE, next))).andExpect(status().isNoContent());
-		mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, next)))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("SESSION_EXPIRED"))
-			.andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));
-
-		mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, "not-a-real-token")))
+	void tokensThatAreNotOursAreRefused() throws Exception {
+		mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token"))
 			.andExpect(status().isUnauthorized());
-	}
-
-	@Test
-	void foreignOriginsCannotUseTheCookieEndpoints() throws Exception {
-		Session session = register("Origin Tester");
-		mvc.perform(post("/api/auth/refresh").header("Origin", "https://evil.example")
-			.cookie(new Cookie(REFRESH_COOKIE, session.refreshToken()))).andExpect(status().isForbidden());
-	}
-
-	@Test
-	void passwordResetIsSingleUseAndEndsExistingSessions(CapturedOutput output) throws Exception {
-		Session session = register("Reset Tester");
-		mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", session.email())))).andExpect(status().isAccepted());
-		String token = awaitResetToken(output, session.email());
-
-		String newPassword = "Brand-new-pass1";
-		mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("token", token, "password", newPassword, "confirmPassword", newPassword))))
-			.andExpect(status().isNoContent());
-
-		mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("token", token, "password", newPassword, "confirmPassword", newPassword))))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("INVALID_RESET_TOKEN"));
-		mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, session.refreshToken())))
+		mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer "
+				+ "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhbnlvbmUifQ."))
 			.andExpect(status().isUnauthorized());
-		login(session.email(), newPassword);
-	}
-
-	@Test
-	void forgotPasswordDoesNotRevealWhetherAnAccountExists() throws Exception {
-		mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", uniqueEmail("ghost")))))
-			.andExpect(status().isAccepted())
-			.andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("If an account exists")));
-	}
-
-	@Test
-	void changingPasswordRequiresTheCurrentOneAndSignsOutOtherSessions() throws Exception {
-		Session session = register("Password Changer");
-		Session otherDevice = login(session.email(), PASSWORD);
-		mvc.perform(postAs(session, "/api/users/me/password",
-				body("currentPassword", "wrong", "newPassword", "Another-pass1", "confirmPassword", "Another-pass1")))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
-		MvcResult changed = mvc
-			.perform(postAs(session, "/api/users/me/password",
-					body("currentPassword", PASSWORD, "newPassword", "Another-pass1", "confirmPassword", "Another-pass1")))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.accessToken").isNotEmpty())
-			.andReturn();
-
-		// Every other session ends at once, access tokens included; this browser continues with the new session.
-		mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, otherDevice.refreshToken())))
-			.andExpect(status().isUnauthorized());
-		mvc.perform(getAs(otherDevice, "/api/auth/me")).andExpect(status().isUnauthorized());
-		mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + read(changed, "$.accessToken")))
-			.andExpect(status().isOk());
 	}
 
 	@Test
@@ -184,20 +94,32 @@ class AuthIntegrationTests extends IntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("DEACTIVATED"));
 
+		// The token they already hold stops working, and Keycloak will not issue another.
 		mvc.perform(getAs(member, "/api/auth/me")).andExpect(status().isUnauthorized());
-		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-			.content(toJson(body("email", member.email(), "password", PASSWORD))))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("ACCOUNT_DEACTIVATED"));
-		mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, member.refreshToken())))
-			.andExpect(status().isUnauthorized());
+		assertThat(keycloak.canSignIn(member.email(), PASSWORD)).isFalse();
 
-		// Reactivation doesn't revive the sessions from before: the person signs in again.
+		// Reactivation doesn't revive the session from before: the person signs in again.
 		mvc.perform(patchAs(itManager, "/api/management/users/{id}/status",
 				body("status", "ACTIVE", "currentPassword", PASSWORD), member.userId()))
 			.andExpect(status().isOk());
 		mvc.perform(getAs(member, "/api/auth/me")).andExpect(status().isUnauthorized());
 		login(member.email(), PASSWORD);
+	}
+
+	/** The role travels in the token, so changing it has to end the sessions carrying the old one. */
+	@Test
+	void changingSomeonesRoleEndsTheirSessions() throws Exception {
+		Session itManager = createUser("Admin Promoter", Role.IT_MANAGER);
+		Session member = createUser("Rising Member", Role.MEMBER);
+
+		mvc.perform(patchAs(itManager, "/api/management/users/{id}/role",
+				body("role", "PROJECT_OWNER", "currentPassword", PASSWORD), member.userId()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.role").value("PROJECT_OWNER"));
+
+		mvc.perform(getAs(member, "/api/auth/me")).andExpect(status().isUnauthorized());
+		Session again = login(member.email(), PASSWORD);
+		mvc.perform(getAs(again, "/api/auth/me")).andExpect(jsonPath("$.role").value("PROJECT_OWNER"));
 	}
 
 	@Test

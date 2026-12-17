@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Talks to the Keycloak container the way the outside world does, for the two things the application
@@ -43,6 +44,17 @@ public class KeycloakTestAdmin {
 			.getLocation();
 		String path = location == null ? "" : location.getPath();
 		return path.substring(path.lastIndexOf('/') + 1);
+	}
+
+	/** Whether Keycloak accepts these credentials at all (a disabled account or a wrong password does not). */
+	public boolean canSignIn(String email, String password) {
+		try {
+			signIn(email, password);
+			return true;
+		}
+		catch (RestClientResponseException ex) {
+			return false;
+		}
 	}
 
 	/** Signs in with a password and returns the access token, as the browser would hold it. */
