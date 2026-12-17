@@ -45,10 +45,6 @@ export const authApi = {
   config: () => data(authHttp.get<AuthConfig>('/auth/config')),
   me: () => data(http.get<Profile>('/auth/me')),
   updateProfile: (body: { name: string; jobTitle: string | null }) => data(http.patch<Profile>('/users/me', body)),
-}| null }) => data(http.patch<Profile>('/users/me', body)),
-  changePassword: (body: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
-    data(http.post<Session>('/users/me/password', body)),
-}
 
 export const projectsApi = {
   list: () => data(http.get<ProjectSummary[]>('/projects')),
