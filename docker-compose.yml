@@ -19,10 +19,12 @@ services:
     ports:
       - "127.0.0.1:${DB_PORT:-5433}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U taskflow -d taskflow"]
+      # Over TCP, not the local socket: while a fresh volume is being initialised PostgreSQL runs a
+      # temporary server on the socket alone, which would otherwise look ready to everyone else.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U taskflow -d taskflow"]
       interval: 5s
       timeout: 5s
-      retries: 12
+      retries: 24
     restart: unless-stopped
 
   # Gives Keycloak its own database on the same server. Runs on every start and does nothing when the
