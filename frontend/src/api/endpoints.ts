@@ -10,6 +10,7 @@ import type {
   ManagementOverview,
   NewTaskInput,
   PageResponse,
+  AuthConfig,
   Profile,
   ProjectDetail,
   ProjectMember,
@@ -17,7 +18,6 @@ import type {
   ProjectSummary,
   Role,
   SearchResults,
-  Session,
   Tag,
   TaskCard,
   TaskDetail,
@@ -41,15 +41,11 @@ function params(values: Record<string, unknown>) {
 }
 
 export const authApi = {
-  register: (body: { name: string; email: string; password: string; confirmPassword: string }) =>
-    data(authHttp.post<Profile>('/auth/register', body)),
-  login: (body: { email: string; password: string }) => data(authHttp.post<Session>('/auth/login', body)),
-  logout: () => authHttp.post('/auth/logout'),
-  forgotPassword: (email: string) => data(authHttp.post<{ message: string }>('/auth/forgot-password', { email })),
-  resetPassword: (body: { token: string; password: string; confirmPassword: string }) =>
-    authHttp.post('/auth/reset-password', body),
+  /** Read before anyone signs in, so it goes out without a token. */
+  config: () => data(authHttp.get<AuthConfig>('/auth/config')),
   me: () => data(http.get<Profile>('/auth/me')),
   updateProfile: (body: { name: string; jobTitle: string | null }) => data(http.patch<Profile>('/users/me', body)),
+}| null }) => data(http.patch<Profile>('/users/me', body)),
   changePassword: (body: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
     data(http.post<Session>('/users/me/password', body)),
 }

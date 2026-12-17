@@ -63,10 +63,13 @@ export interface Profile {
   createdAt: string
 }
 
-export interface Session {
-  accessToken: string
-  expiresIn: number
-  user: Profile
+/** Where the browser signs in, served by the backend so the app is not rebuilt per environment. */
+export interface AuthConfig {
+  authServerUrl: string
+  realm: string
+  clientId: string
+  /** Keycloak's Account Console: where people change their own password and sign-in email. */
+  accountUrl: string
 }
 
 export interface UserSummary {
