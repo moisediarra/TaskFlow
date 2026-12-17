@@ -36,10 +36,8 @@ export function AppLayout() {
     ...(isItManager ? [{ to: '/management', label: 'Management', icon: ShieldCheck }] : []),
   ]
 
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
-  }
+  // Keycloak sends the browser back to the app, which then has no session and shows its sign-in page.
+  const handleLogout = () => logout()
 
   return (
     <div className="min-h-svh">
