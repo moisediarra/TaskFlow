@@ -27,8 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 class EndpointSecurityTests extends IntegrationTest {
 
-	private static final Set<String> PUBLIC = Set.of("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-			"/api/auth/logout", "/api/auth/forgot-password", "/api/auth/reset-password");
+	private static final Set<String> PUBLIC = Set.of("/api/auth/config");
 
 	@Autowired
 	@Qualifier("requestMappingHandlerMapping")
