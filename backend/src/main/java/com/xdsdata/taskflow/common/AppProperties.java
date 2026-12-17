@@ -13,11 +13,9 @@ public record AppProperties(
 		String frontendUrl,
 		List<String> allowedOrigins,
 		String timezone,
-		Role defaultSignupRole,
-		boolean cookieSecure,
+		Role defaultRole,
 		boolean rateLimitEnabled,
-		Jwt jwt,
-		PasswordReset passwordReset,
+		Keycloak keycloak,
 		Bootstrap bootstrap,
 		Seed seed,
 		Workload workload,
@@ -25,15 +23,73 @@ public record AppProperties(
 
 	public AppProperties {
 		allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
-		if (defaultSignupRole == Role.IT_MANAGER) {
-			throw new IllegalStateException("APP_DEFAULT_SIGNUP_ROLE cannot be IT_MANAGER");
+		if (defaultRole == Role.IT_MANAGER) {
+			throw new IllegalStateException("APP_DEFAULT_ROLE cannot be IT_MANAGER");
 		}
 	}
 
-	public record Jwt(String secret, Duration accessTokenTtl, Duration refreshTokenTtl) {
-	}
+	/**
+	 * Keycloak is the identity provider: it owns credentials, sign-in, registration and password resets,
+	 * while TaskFlow keeps profiles, roles and the work itself.
+	 *
+	 * @param issuerUri public realm URL, exactly as it appears in the {@code iss} claim of an access token;
+	 * this is also the URL the browser is sent to
+	 * @param internalUrl how this server reaches Keycloak (server-to-server), without the realm path; blank
+	 * means "the same host as {@code issuerUri}", which is the case outside Docker
+	 * @param webClientId public client the single-page app signs in with (Authorization Code + PKCE)
+	 * @param adminClientId confidential client whose service account administers realm users
+	 * @param confirmClientId confidential client used only to re-check a password someone just typed
+	 */
+	public record Keycloak(String issuerUri, String internalUrl, String webClientId, String adminClientId,
+			String adminClientSecret, String confirmClientId, String confirmClientSecret) {
 
-	public record PasswordReset(Duration tokenTtl, boolean logLinks, String mailFrom) {
+		public Keycloak {
+			issuerUri = trimTrailingSlash(issuerUri);
+			internalUrl = trimTrailingSlash(internalUrl);
+		}
+
+		/** Realm name, the last segment of the issuer URL. */
+		public String realm() {
+			String issuer = require(issuerUri, "APP_KEYCLOAK_ISSUER_URI");
+			return issuer.substring(issuer.lastIndexOf('/') + 1);
+		}
+
+		/** Realm URL for server-to-server calls; the same as {@link #issuerUri()} unless Keycloak is proxied. */
+		public String internalRealmUrl() {
+			String issuer = require(issuerUri, "APP_KEYCLOAK_ISSUER_URI");
+			return internalUrl == null || internalUrl.isBlank() ? issuer : internalUrl + "/realms/" + realm();
+		}
+
+		public String jwkSetUri() {
+			return internalRealmUrl() + "/protocol/openid-connect/certs";
+		}
+
+		public String tokenUri() {
+			return internalRealmUrl() + "/protocol/openid-connect/token";
+		}
+
+		/** Base URL of the realm's admin REST API. */
+		public String adminRealmUrl() {
+			String base = internalRealmUrl();
+			return base.substring(0, base.lastIndexOf("/realms/")) + "/admin/realms/" + realm();
+		}
+
+		/** Where people manage their own credentials and sign-in details (Keycloak's Account Console). */
+		public String accountUrl() {
+			return require(issuerUri, "APP_KEYCLOAK_ISSUER_URI") + "/account";
+		}
+
+		private static String require(String value, String name) {
+			if (value == null || value.isBlank()) {
+				throw new IllegalStateException(name + " must be set (see .env.example).");
+			}
+			return value;
+		}
+
+		private static String trimTrailingSlash(String value) {
+			return value != null && value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+		}
+
 	}
 
 	public record Bootstrap(String adminEmail, String adminPassword, String adminName) {
