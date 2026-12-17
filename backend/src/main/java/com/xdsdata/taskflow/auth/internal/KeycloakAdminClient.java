@@ -38,6 +38,9 @@ class KeycloakAdminClient {
 	private static final ParameterizedTypeReference<List<KeycloakUser>> USER_LIST = new ParameterizedTypeReference<>() {
 	};
 
+	private static final ParameterizedTypeReference<List<KeycloakRole>> ROLE_LIST = new ParameterizedTypeReference<>() {
+	};
+
 	private final RestClient http;
 
 	/** Realm role ids do not change while the realm exists, so each is looked up once. */
