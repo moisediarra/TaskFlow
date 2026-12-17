@@ -132,17 +132,19 @@ public class UserService {
 	@Transactional
 	public void endSessions(UUID userId) {
 		User user = getById(userId);
-		// Truncated to the second, the precision a token's "issued at" has: otherwise the token someone gets
-		// by signing in again straight away would look older than the sign-out and be refused.
-		users.revokeSessions(userId, clock.instant().truncatedTo(ChronoUnit.SECONDS));
+		// A token says only which second it was issued in, so the cutoff is the start of the next one: every
+		// token that could have been issued before this moment is refused, at the price of also refusing one
+		// issued in the same second just after it.
+		users.revokeSessions(userId, clock.instant().plusSeconds(1).truncatedTo(ChronoUnit.SECONDS));
 		// Re-read, so the entity in this transaction carries the moment that was written.
 		entityManager.refresh(user);
 		events.publishEvent(new UserSessionsEnded(userId));
 	}
 
 	/**
-	 * Whether an access token issued at {@code issuedAt} is from before the user was signed out everywhere.
-	 * Tokens carry whole seconds, so one issued during the second of the sign-out counts as being after it.
+	 * Whether an access token issued at {@code issuedAt} is still from after the user was last signed out
+	 * everywhere. Tokens carry whole seconds, so one issued in the same second as the sign-out is refused
+	 * too; signing in again a second later works.
 	 */
 	public boolean isSessionCurrent(User user, Instant issuedAt) {
 		Instant revokedAt = user.getSessionsRevokedAt();
