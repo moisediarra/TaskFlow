@@ -76,6 +76,12 @@ public record AppProperties(
 			return base.substring(0, base.lastIndexOf("/realms/")) + "/admin/realms/" + realm();
 		}
 
+		/** Base URL of the Keycloak server, as the browser reaches it. */
+		public String publicAuthServerUrl() {
+			String issuer = require(issuerUri, "APP_KEYCLOAK_ISSUER_URI");
+			return issuer.substring(0, issuer.lastIndexOf("/realms/"));
+		}
+
 		/** Where people manage their own credentials and sign-in details (Keycloak's Account Console). */
 		public String accountUrl() {
 			return require(issuerUri, "APP_KEYCLOAK_ISSUER_URI") + "/account";
