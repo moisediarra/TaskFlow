@@ -46,21 +46,25 @@ If Docker reports `ports are not available ... bind: An attempt was made to acce
 
 Requirements: JDK 21, Node.js 24, and Docker (for the database and the backend tests).
 
-1. **Database.** Start PostgreSQL from the compose file: `docker compose up -d db`. It listens on `127.0.0.1:5433` and creates the `taskflow` database, plus `taskflow_e2e` for end-to-end tests.
+1. **Database and Keycloak.** Start both from the compose file: `docker compose up -d db keycloak`. PostgreSQL listens on `127.0.0.1:5433` and creates the `taskflow` database, plus `taskflow_e2e` for end-to-end tests. Keycloak listens on `127.0.0.1:8091` under `/auth`, and the Vite dev server proxies `/auth` to it, so the app, the API and sign-in share the `localhost:5173` origin there too.
 2. **Backend.** Create `backend/.env` (git-ignored, loaded automatically):
 
    ```properties
    DB_URL=jdbc:postgresql://localhost:5433/taskflow
    DB_USERNAME=taskflow
    DB_PASSWORD=<POSTGRES_PASSWORD from the root .env>
-   JWT_SECRET=<random string, at least 32 characters>
+   KEYCLOAK_ISSUER_URI=http://localhost:5173/auth/realms/taskflow
+   KEYCLOAK_INTERNAL_URL=http://localhost:8091/auth
+   KEYCLOAK_ADMIN_CLIENT_SECRET=<KEYCLOAK_ADMIN_CLIENT_SECRET from the root .env>
+   KEYCLOAK_CONFIRM_CLIENT_SECRET=<KEYCLOAK_CONFIRM_CLIENT_SECRET from the root .env>
    APP_BOOTSTRAP_ADMIN_EMAIL=it.manager@taskflow.local
    APP_BOOTSTRAP_ADMIN_PASSWORD=<choose one>
    APP_SEED_DEMO=true
    APP_SEED_DEMO_PASSWORD=<choose one>
-   APP_LOG_RESET_LINKS=true
    APP_API_DOCS_ENABLED=true
    ```
+
+   `KEYCLOAK_ISSUER_URI` is the realm as the **browser** reaches it, because that is what Keycloak writes into the tokens it issues; `KEYCLOAK_INTERNAL_URL` is how the backend reaches Keycloak itself. In the Docker stack they differ (`http://localhost:8090/auth/...` and `http://keycloak:8080/auth`); in development they differ because the dev server proxies.
 
    Then run it:
 
@@ -78,9 +82,9 @@ Requirements: JDK 21, Node.js 24, and Docker (for the database and the backend t
    npm run dev
    ```
 
-   Open <http://localhost:5173>. Vite proxies `/api` and `/ws` to `VITE_BACKEND_URL` (default `http://localhost:8080`).
+   Open <http://localhost:5173>. Vite proxies `/api` and `/ws` to `VITE_BACKEND_URL` (default `http://localhost:8080`) and `/auth` to `VITE_KEYCLOAK_URL` (default `http://localhost:8091`).
 
-Password reset sends an email when SMTP is configured (`SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `APP_MAIL_FROM`). Without SMTP, `APP_LOG_RESET_LINKS=true` prints the link to the backend log. Use that in development only.
+The "Forgot password?" link on the sign-in page needs an SMTP server, which is configured in the Keycloak admin console under **Realm settings → Email**. Until then, an IT Manager resets passwords from **Management → Users**.
 
 ## Configuration
 
