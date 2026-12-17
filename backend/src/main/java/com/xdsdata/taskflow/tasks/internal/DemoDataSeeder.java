@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.xdsdata.taskflow.auth.AccountSecurity;
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.AuthUser;
 import com.xdsdata.taskflow.common.Role;
@@ -21,7 +22,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,7 +45,7 @@ class DemoDataSeeder implements ApplicationRunner {
 
 	private final TaskService tasks;
 
-	private final PasswordEncoder passwordEncoder;
+	private final AccountSecurity accounts;
 
 	private final TransactionTemplate transaction;
 
@@ -53,12 +53,12 @@ class DemoDataSeeder implements ApplicationRunner {
 
 	private final Clock clock;
 
-	DemoDataSeeder(UserService users, ProjectService projects, TaskService tasks, PasswordEncoder passwordEncoder,
+	DemoDataSeeder(UserService users, ProjectService projects, TaskService tasks, AccountSecurity accounts,
 			TransactionTemplate transaction, AppProperties properties, Clock clock) {
 		this.users = users;
 		this.projects = projects;
 		this.tasks = tasks;
-		this.passwordEncoder = passwordEncoder;
+		this.accounts = accounts;
 		this.transaction = transaction;
 		this.properties = properties;
 		this.clock = clock;
@@ -75,17 +75,17 @@ class DemoDataSeeder implements ApplicationRunner {
 		if (projects.anyProjectExists() || users.findByEmail("john.doe" + DOMAIN).isPresent()) {
 			return;
 		}
-		transaction.executeWithoutResult(status -> seed(passwordEncoder.encode(password)));
+		transaction.executeWithoutResult(status -> seed(password));
 		log.info("Demo data created: users *{} share APP_SEED_DEMO_PASSWORD.", DOMAIN);
 	}
 
-	private void seed(String passwordHash) {
+	private void seed(String password) {
 		LocalDate today = LocalDate.now(clock);
-		AuthUser mohammed = person("Mohammed Ali", "mohammed.ali", Role.PROJECT_OWNER, "Backend Developer", passwordHash);
-		AuthUser emma = person("Emma Wilson", "emma.wilson", Role.PROJECT_OWNER, "Product Manager", passwordHash);
-		AuthUser john = person("John Doe", "john.doe", Role.MEMBER, "Developer", passwordHash);
-		AuthUser sarah = person("Sarah Smith", "sarah.smith", Role.MEMBER, "UI/UX Designer", passwordHash);
-		AuthUser david = person("David Martin", "david.martin", Role.MEMBER, "QA Engineer", passwordHash);
+		AuthUser mohammed = person("Mohammed Ali", "mohammed.ali", Role.PROJECT_OWNER, "Backend Developer", password);
+		AuthUser emma = person("Emma Wilson", "emma.wilson", Role.PROJECT_OWNER, "Product Manager", password);
+		AuthUser john = person("John Doe", "john.doe", Role.MEMBER, "Developer", password);
+		AuthUser sarah = person("Sarah Smith", "sarah.smith", Role.MEMBER, "UI/UX Designer", password);
+		AuthUser david = person("David Martin", "david.martin", Role.MEMBER, "QA Engineer", password);
 
 		UUID banking = projects.create(mohammed, "Mobile Banking App",
 				"Customer-facing banking app: accounts, payments and secure sign-in.").id();
@@ -135,8 +135,9 @@ class DemoDataSeeder implements ApplicationRunner {
 		task(emma, portal, "Accessibility review", null, TaskPriority.MEDIUM, null, TaskStatus.BACKLOG, null);
 	}
 
-	private AuthUser person(String name, String localPart, Role role, String jobTitle, String passwordHash) {
-		User user = users.create(name, localPart + DOMAIN, passwordHash, role, jobTitle);
+	private AuthUser person(String name, String localPart, Role role, String jobTitle, String password) {
+		// Through the regular path, so each demo person also gets a Keycloak account to sign in with.
+		User user = accounts.createAccount(name, localPart + DOMAIN, password, password, role, jobTitle);
 		return user.toAuthUser();
 	}
 
