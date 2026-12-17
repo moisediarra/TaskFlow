@@ -1,16 +1,4 @@
-      beforeConnect: async () => {
-        const token = await accessToken(rejected)
-        if (!token) {
-          if (rejected) {
-            // The client checks that it is still active after this callback, so it won't connect.
-            void client.deactivate()
-            expireSession()
-          }
-          return
-        }
-        rejected = false
-        client.connectHeaders = { Authorization: `Bearer ` }
-      },import { useEffect } from 'react'
+import { useEffect } from 'react'
 import { Client } from '@stomp/stompjs'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
@@ -24,12 +12,13 @@ const SESSION_ENDED = 4001
 
 /**
  * Receives notifications in real time over STOMP (claude.md stack: Spring WebSocket + STOMP), so a user
- * sees "You have been assigned…" without refreshing. Each connection carries a Keycloak access token,
+ * sees "You have been assigned…" without refreshing. Every connection carries a Keycloak access token,
  * renewed when it is about to expire.
+ *
  * When the server ends the connection because the person was signed out everywhere (password reset, role
- * changed, account deactivated), a new token is asked for before reconnecting; only when the server has
- * refused us and Keycloak will not issue one either is the session treated as over. A server that is merely
- * unreachable (restarting, offline) never signs anyone out: the client keeps retrying.
+ * changed, account deactivated), a brand-new token is asked for before reconnecting. Only when the server
+ * has refused us and Keycloak will not issue one either is the session treated as over; a server that is
+ * merely unreachable (restarting, offline) never signs anyone out, and the client keeps retrying.
  */
 export function useNotificationStream(enabled: boolean) {
   const queryClient = useQueryClient()
@@ -45,19 +34,19 @@ export function useNotificationStream(enabled: boolean) {
       heartbeatIncoming: 10_000,
       heartbeatOutgoing: 10_000,
       beforeConnect: async () => {
-        if (rejected || accessTokenTtlSeconds() < 30) {
-          const { session, refused } = await refreshSessionOutcome()
-          if (refused) {
+        const token = await accessToken(rejected)
+        if (!token) {
+          if (rejected) {
             // The client checks that it is still active after this callback, so it won't connect.
             void client.deactivate()
             expireSession()
-            return
           }
-          if (session) rejected = false
+          return
         }
-        client.connectHeaders = { Authorization: `Bearer ${getAccessToken() ?? ''}` }
+        rejected = false
+        client.connectHeaders = { Authorization: `Bearer ${token}` }
       },
-      // The server ended the connection (session ended) or refused CONNECT: refresh before trying again.
+      // The server ended the connection (session ended) or refused CONNECT: get a new token before retrying.
       onWebSocketClose: (event) => {
         if (event.code === SESSION_ENDED) rejected = true
       },
