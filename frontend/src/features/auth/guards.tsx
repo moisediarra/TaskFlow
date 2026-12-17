@@ -1,26 +1,25 @@
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { useEffect } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import { FullPageLoader } from '@/components/common/FullPageLoader'
 import { ForbiddenPage } from '@/pages/ForbiddenPage'
-import { homePath } from './auth-context'
+import { SignInUnavailablePage } from './SignInUnavailablePage'
 import { useAuth } from './use-auth'
 
-/** Signed-in area; anonymous visitors are sent to the login page and brought back afterwards. */
+/**
+ * Signed-in area. Anonymous visitors are handed to Keycloak, which brings them back to where they were
+ * going; TaskFlow has no sign-in page of its own.
+ */
 export function RequireAuth() {
-  const { status } = useAuth()
+  const { status, login } = useAuth()
   const location = useLocation()
-  if (status === 'loading') return <FullPageLoader />
-  if (status === 'anonymous') {
-    const next = encodeURIComponent(location.pathname + location.search)
-    return <Navigate to={`/login?next=${next}`} replace />
-  }
-  return <Outlet />
-}
+  const next = location.pathname + location.search
 
-/** Login, registration and password pages are for signed-out visitors only. */
-export function RequireGuest() {
-  const { status, user } = useAuth()
-  if (status === 'loading') return <FullPageLoader />
-  if (status === 'authenticated' && user) return <Navigate to={homePath(user)} replace />
+  useEffect(() => {
+    if (status === 'anonymous') login(next)
+  }, [status, login, next])
+
+  if (status === 'unavailable') return <SignInUnavailablePage />
+  if (status !== 'authenticated') return <FullPageLoader />
   return <Outlet />
 }
 
