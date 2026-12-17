@@ -52,13 +52,13 @@ public record AppProperties(
 
 		/** Realm name, the last segment of the issuer URL. */
 		public String realm() {
-			String issuer = require(issuerUri, "APP_KEYCLOAK_ISSUER_URI");
+			String issuer = require(issuerUri, "KEYCLOAK_ISSUER_URI");
 			return issuer.substring(issuer.lastIndexOf('/') + 1);
 		}
 
 		/** Realm URL for server-to-server calls; the same as {@link #issuerUri()} unless Keycloak is proxied. */
 		public String internalRealmUrl() {
-			String issuer = require(issuerUri, "APP_KEYCLOAK_ISSUER_URI");
+			String issuer = require(issuerUri, "KEYCLOAK_ISSUER_URI");
 			return internalUrl == null || internalUrl.isBlank() ? issuer : internalUrl + "/realms/" + realm();
 		}
 
@@ -78,13 +78,13 @@ public record AppProperties(
 
 		/** Base URL of the Keycloak server, as the browser reaches it. */
 		public String publicAuthServerUrl() {
-			String issuer = require(issuerUri, "APP_KEYCLOAK_ISSUER_URI");
+			String issuer = require(issuerUri, "KEYCLOAK_ISSUER_URI");
 			return issuer.substring(0, issuer.lastIndexOf("/realms/"));
 		}
 
 		/** Where people manage their own credentials and sign-in details (Keycloak's Account Console). */
 		public String accountUrl() {
-			return require(issuerUri, "APP_KEYCLOAK_ISSUER_URI") + "/account";
+			return require(issuerUri, "KEYCLOAK_ISSUER_URI") + "/account";
 		}
 
 		private static String require(String value, String name) {

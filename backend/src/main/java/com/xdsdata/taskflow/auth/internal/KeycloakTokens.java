@@ -59,7 +59,7 @@ class KeycloakTokens {
 		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
 		form.add("grant_type", "client_credentials");
 		form.add("client_id", keycloak.adminClientId());
-		form.add("client_secret", requireSecret(keycloak.adminClientSecret(), "APP_KEYCLOAK_ADMIN_CLIENT_SECRET"));
+		form.add("client_secret", requireSecret(keycloak.adminClientSecret(), "KEYCLOAK_ADMIN_CLIENT_SECRET"));
 		TokenResponse response = post(form, status -> {
 			throw unavailable("The identity provider refused TaskFlow's credentials (HTTP " + status.value() + ").");
 		});
@@ -78,7 +78,7 @@ class KeycloakTokens {
 		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
 		form.add("grant_type", "password");
 		form.add("client_id", keycloak.confirmClientId());
-		form.add("client_secret", requireSecret(keycloak.confirmClientSecret(), "APP_KEYCLOAK_CONFIRM_CLIENT_SECRET"));
+		form.add("client_secret", requireSecret(keycloak.confirmClientSecret(), "KEYCLOAK_CONFIRM_CLIENT_SECRET"));
 		form.add("username", username);
 		form.add("password", password);
 		// Nothing is read from the token, so ask for as little as possible.
