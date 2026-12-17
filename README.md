@@ -7,6 +7,7 @@ The product specification is [`claude.md`](claude.md). The implementation plan a
 | | |
 |---|---|
 | Backend | Java 21 · Spring Boot 4.1 (MVC, Data JPA / Hibernate 7, Security, WebSocket / STOMP, Validation) · PostgreSQL 18 · Flyway · Maven |
+| Identity | Keycloak 26.8 — sign-in, registration, passwords and password resets |
 | Frontend | React 19 · TypeScript · Vite · React Router · TanStack Query · React Hook Form + Zod · Tailwind CSS 4 · shadcn/ui · dnd-kit · Recharts · Axios |
 | Tests | JUnit 5 · Mockito · Testcontainers · Spring Modulith · Vitest · Playwright |
 
@@ -19,17 +20,23 @@ cp .env.example .env        # then replace every "change-me" (see Configuration)
 docker compose up -d --build
 ```
 
-Open <http://localhost:8090> and sign in with `APP_BOOTSTRAP_ADMIN_EMAIL` / `APP_BOOTSTRAP_ADMIN_PASSWORD`. That IT Manager account is created at the first start. New people register themselves at `/register`, or an IT Manager adds them under **Management → Users**.
+Open <http://localhost:8090>. You are sent to Keycloak to sign in; use `APP_BOOTSTRAP_ADMIN_EMAIL` / `APP_BOOTSTRAP_ADMIN_PASSWORD`. That IT Manager account is created in Keycloak and in TaskFlow at the first start. New people register themselves from the sign-in page, or an IT Manager adds them under **Management → Users**.
+
+Keycloak's own admin console is at <http://localhost:8090/auth/admin> (`KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`). You only need it to change realm settings, such as adding SMTP so that "Forgot password?" can send email.
 
 To get a populated app on the first start, set `APP_SEED_DEMO=true` and choose an `APP_SEED_DEMO_PASSWORD` (at least 8 characters) before the first `up`. Demo data is only created when the database has no projects yet. It contains the people from the spec (John Doe, Sarah Smith, Mohammed Ali, David Martin and Emma Wilson, all `firstname.lastname@taskflow.local`), three projects, and tasks in every column, some of them overdue.
 
-The stack has three containers:
+The stack puts everything on one origin, so the browser never makes a cross-site request:
 
 | Service | What it does | Port |
 |---|---|---|
-| `frontend` | nginx serving the built app and proxying `/api` and `/ws` to the backend | `APP_PORT` (8090) |
+| `frontend` | nginx serving the built app and proxying `/api` and `/ws` to the backend and `/auth` to Keycloak | `APP_PORT` (8090) |
 | `backend` | Spring Boot API, non-root, healthcheck on `/actuator/health` | internal 8080 |
+| `keycloak` | Identity provider, realm imported from `docker/keycloak` on first start | `127.0.0.1:KEYCLOAK_PORT` (8091) |
+| `keycloak-db` | One-shot job that gives Keycloak its database; does nothing if it already exists | — |
 | `db` | PostgreSQL 18, data in the `db-data` volume | `127.0.0.1:DB_PORT` (5433) |
+
+The realm (clients, roles, password policy) is imported only when it does not exist yet. To change it afterwards, edit it in the Keycloak admin console, or delete the realm and restart. The compose file runs Keycloak with `start-dev`, which is right for a local stack; a real deployment uses `start` behind HTTPS with `KC_HOSTNAME` set.
 
 `docker compose down` stops the stack and keeps the data. `docker compose down -v` also deletes the database.
 
