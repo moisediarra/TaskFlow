@@ -185,22 +185,25 @@ Authorization runs in the backend services. The UI only hides what the backend w
 |---|---|
 | `common` | Security configuration, current user, RFC 9457 error responses, paging, rate limiting, WebSocket configuration |
 | `users` | Accounts and profiles |
-| `auth` | Register, login, refresh, logout, password reset |
+| `auth` | Keycloak: token checking, identities, account administration, password confirmation |
 | `projects` | Projects, members, project access checks |
 | `tasks` | Tasks, tags, the board, moves and assignment, demo data |
 | `activity` | Activity log, written in the same transaction as the change |
 | `notifications` | Recipient rules, deadline sweep, real-time push |
 | `dashboard`, `management`, `search` | Read models for the user dashboard, the IT Manager area and search |
 
-- **Authentication:**
-  - The access token is a 15-minute HS256 JWT, kept in memory by the frontend.
-  - The refresh token is a rotating 14-day token in an `HttpOnly; SameSite=Strict` cookie scoped to `/api/auth`. It is stored hashed, and reusing an old token is detected.
-  - The user is reloaded on every request, so a role change or deactivation applies immediately.
-  - Access and refresh tokens carry the user's session version. Signing someone out everywhere increments it, which ends every token issued before, including one from a refresh racing the change.
+- **Authentication.** Keycloak is the identity provider; TaskFlow never sees or stores a password.
+  - The browser signs in on Keycloak's own pages with Authorization Code + PKCE, and keeps the access token in memory. Keycloak renews it; the app has no sign-in form, and no sign-in endpoints to attack.
+  - The API is an OAuth 2 resource server: it checks each token's signature against the realm's published keys, and its issuer, expiry and `taskflow-api` audience.
+  - **Keycloak owns** the email address, the role (one of the realm roles `IT_MANAGER`, `PROJECT_OWNER`, `MEMBER`) and whether an account can sign in at all. All three are read from the token on every request, so a change made in Keycloak reaches TaskFlow with the person's next token. **TaskFlow owns** the display name and job title, and everything the person works on.
+  - A TaskFlow profile is created the first time someone signs in. A profile that already exists — one the IT Manager created moments earlier, or one from before Keycloak — is claimed rather than duplicated: by the account's `sub`, or else by a *verified* email address, so an unverified look-alike cannot take over somebody's work.
+  - **Signing out everywhere** (a password reset, a new role or sign-in email, deactivation, deletion) ends the Keycloak sessions *and* records the moment on the profile. Access tokens issued up to the end of that second are refused, which closes the gap until a token would have expired on its own.
+  - The IT Manager's account administration goes through Keycloak's admin API, as a service account that may only manage users. Each change is made in Keycloak first and in TaskFlow second, so a Keycloak that refuses stops the whole operation with nothing written.
+  - Confirming a sensitive change by re-entering a password is checked by Keycloak, counted per user here, and never stored.
 - **Real-time notifications:**
   - Notifications are saved in the same transaction as the action.
   - After commit they are pushed over STOMP (`/ws`, `/user/queue/notifications`).
-  - The client authenticates the STOMP connection with its access token. When the user is signed out everywhere, the server closes their connections, and the browser refreshes its session or signs out.
+  - The client authenticates the STOMP connection with the same access token. When the user is signed out everywhere, the server closes their connections, and the browser asks Keycloak for a new token or signs out.
   - Only notifications are real-time. Boards refresh on navigation.
 - **Kanban ordering.** Cards have floating-point positions. A move sends the card's new neighbours, and the server places it between them. The server renumbers a column only when the gaps get too small.
 - **Database.** Flyway migrations live in `backend/src/main/resources/db/migration`. Hibernate only validates the schema. Search uses `pg_trgm` indexes.
@@ -209,7 +212,7 @@ Authorization runs in the backend services. The UI only hides what the backend w
 **Frontend.** Code is organised by feature:
 
 - `src/features/*`: auth, board, tasks, projects, dashboard, notifications, management, search, profile.
-- `src/api`: Axios client with single-flight token refresh, plus the typed endpoints.
+- `src/api`: Axios client that asks Keycloak for the current token and renews it once on a 401, plus the typed endpoints.
 - `src/components`: shared UI and shadcn/ui.
 
 Signed-in pages load on demand. Board moves are optimistic and roll back if the server refuses them.
