@@ -1,30 +1,32 @@
 import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
-import type { Session } from './types'
 
 /**
- * HTTP client for the TaskFlow API. The access token lives only in memory; the refresh token is an
- * HttpOnly cookie the browser sends to /api/auth/*. On a 401 the client refreshes once and retries.
+ * HTTP client for the TaskFlow API. Access tokens are issued by Keycloak and never stored by the app:
+ * the provider registered here hands out the current one and renews it shortly before it expires. On a 401
+ * the client renews once and retries; if that is refused too, the session is over.
  */
 
-let accessToken: string | null = null
-let sessionExpiredHandler: (() => void) | null = null
-let refreshInFlight: Promise<RefreshOutcome> | null = null
+/** @param forceRenewal ask Keycloak for a new token even though the current one has not expired */
+type TokenProvider = (forceRenewal?: boolean) => Promise<string | null>
 
-export function getAccessToken() {
-  return accessToken
+let tokenProvider: TokenProvider = async () => null
+let sessionExpiredHandler: (() => void) | null = null
+
+export function setTokenProvider(provider: TokenProvider) {
+  tokenProvider = provider
 }
 
-export function setAccessToken(token: string | null) {
-  accessToken = token
+/** The token to present right now, renewed if it is about to expire; null when signed out. */
+export function accessToken(forceRenewal = false) {
+  return tokenProvider(forceRenewal)
 }
 
 export function onSessionExpired(handler: () => void) {
   sessionExpiredHandler = handler
 }
 
-/** Ends the browser session when the server no longer accepts it (e.g. after a password reset). */
+/** Ends the browser session when the server no longer accepts it (e.g. the account was deactivated). */
 export function expireSession() {
-  accessToken = null
   sessionExpiredHandler?.()
 }
 
@@ -73,50 +75,18 @@ function toApiError(error: unknown): ApiError {
 
 const baseConfig: AxiosRequestConfig = {
   baseURL: '/api',
-  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
   timeout: 20_000,
 }
 
-/** Used for the cookie-based auth calls, so they never recurse through the refresh logic. */
+/** For the few calls made before anyone is signed in, such as reading the sign-in settings. */
 export const authHttp = axios.create(baseConfig)
 
 export const http = axios.create(baseConfig)
 
-/**
- * A refresh either renews the session, is refused by the server (the session really ended: signed out,
- * password changed, account deactivated), or fails for another reason (offline, server restarting).
- */
-export interface RefreshOutcome {
-  session: Session | null
-  refused: boolean
-}
-
-/** Exchanges the refresh cookie for a new access token; concurrent callers share one request. */
-export function refreshSessionOutcome(): Promise<RefreshOutcome> {
-  refreshInFlight ??= authHttp
-    .post<Session>('/auth/refresh')
-    .then((response) => {
-      accessToken = response.data.accessToken
-      return { session: response.data, refused: false }
-    })
-    .catch((error: unknown) => {
-      accessToken = null
-      const status = error instanceof ApiError ? error.status : 0
-      return { session: null, refused: status === 401 || status === 403 }
-    })
-    .finally(() => {
-      refreshInFlight = null
-    })
-  return refreshInFlight
-}
-
-export function refreshSession(): Promise<Session | null> {
-  return refreshSessionOutcome().then((outcome) => outcome.session)
-}
-
-http.interceptors.request.use((config) => {
-  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`
+http.interceptors.request.use(async (config) => {
+  const token = await accessToken()
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
@@ -126,13 +96,16 @@ http.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const original = error.config as RetriableConfig | undefined
-    if (error.response?.status === 401 && original && !original._retried) {
-      original._retried = true
-      const session = await refreshSession()
-      if (session) {
-        original.headers.Authorization = `Bearer ${session.accessToken}`
-        return http(original)
+    if (error.response?.status === 401 && original) {
+      if (!original._retried) {
+        original._retried = true
+        const token = await accessToken(true)
+        if (token) {
+          original.headers.Authorization = `Bearer ${token}`
+          return http(original)
+        }
       }
+      // No token could be obtained, or a freshly issued one was refused as well: the session is over.
       sessionExpiredHandler?.()
     }
     return Promise.reject(toApiError(error))
@@ -143,14 +116,3 @@ authHttp.interceptors.response.use(
   (response) => response,
   (error) => Promise.reject(toApiError(error)),
 )
-
-/** Seconds until the in-memory access token expires (0 when missing or unreadable). */
-export function accessTokenTtlSeconds(): number {
-  if (!accessToken) return 0
-  try {
-    const payload = JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    return Math.max(0, payload.exp - Date.now() / 1000)
-  } catch {
-    return 0
-  }
-}

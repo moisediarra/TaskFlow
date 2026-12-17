@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Checking your session…</title>
+  </head>
+  <body>
+    <!--
+      Loaded by keycloak-js inside a hidden frame to find out, without a visible page change, whether the
+      browser already has a Keycloak session. It only hands the result back to the app that opened it.
+    -->
+    <script>
+      parent.postMessage(location.href, location.origin)
+    </script>
+  </body>
+</html>
