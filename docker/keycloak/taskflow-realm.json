@@ -94,7 +94,6 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "authorizationServicesEnabled": false,
-      "fullScopeAllowed": false,
       "defaultClientScopes": [
         "service_account",
         "basic",
