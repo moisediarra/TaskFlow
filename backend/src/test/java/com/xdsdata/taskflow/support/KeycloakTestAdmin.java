@@ -27,7 +27,10 @@ public class KeycloakTestAdmin {
 		this.keycloak = keycloak;
 	}
 
-	/** An account with a usable password and no realm role, as self-registration produces. */
+	/**
+	 * An account with a usable password and no realm role, as self-registration produces. Keycloak wants a
+	 * first and a last name, so a single-word name becomes both.
+	 */
 	public String createSelfRegisteredAccount(String name, String email, String password) {
 		int space = name.indexOf(' ');
 		URI location = http.post()
@@ -36,7 +39,7 @@ public class KeycloakTestAdmin {
 			.contentType(MediaType.APPLICATION_JSON)
 			.body(Map.of("username", email, "email", email, "firstName",
 					space < 0 ? name : name.substring(0, space), "lastName",
-					space < 0 ? "" : name.substring(space + 1), "enabled", true, "emailVerified", true, "credentials",
+					space < 0 ? name : name.substring(space + 1), "enabled", true, "emailVerified", true, "credentials",
 					List.of(Map.of("type", "password", "value", password, "temporary", false))))
 			.retrieve()
 			.toBodilessEntity()
