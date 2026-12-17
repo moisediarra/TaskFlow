@@ -25,14 +25,30 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # Gives Keycloak its own database on the same server. Runs on every start and does nothing when the
+  # database is already there, so a stack that predates Keycloak picks it up without being recreated.
+  keycloak-db:
+    image: postgres:18-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    entrypoint:
+      - sh
+      - -c
+      - psql -h db -U taskflow -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='keycloak'" | grep -q 1
+        || psql -h db -U taskflow -d postgres -c "CREATE DATABASE keycloak OWNER taskflow"
+    restart: "no"
+
   # Identity provider: owns credentials, sign-in, registration and password resets.
   # The TaskFlow realm (clients, roles) is imported on first start from docker/keycloak.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     command: ["start-dev", "--import-realm"]
     depends_on:
-      db:
-        condition: service_healthy
+      keycloak-db:
+        condition: service_completed_successfully
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
