@@ -1,5 +1,5 @@
-import { expect, test, type Browser } from '@playwright/test'
-import { RUN, createProject, cspViolations, emailFor, login, newPage, register } from './helpers'
+import { expect, test } from '@playwright/test'
+import { RUN, createProject, cspViolations, emailFor, expectSignInRefused, login, newPage, register } from './helpers'
 
 const IT_EMAIL = process.env.E2E_IT_EMAIL
 const IT_PASSWORD = process.env.E2E_IT_PASSWORD
@@ -120,12 +120,3 @@ test('account administration explains what went wrong', async ({ browser }) => {
   expect(cspViolations).toEqual([])
 })
 
-async function expectSignInRefused(browser: Browser, email: string, password: string) {
-  const page = await newPage(browser)
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText('Invalid email or password.')).toBeVisible()
-  await page.context().close()
-}

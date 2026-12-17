@@ -75,7 +75,6 @@ export async function expectSignInRefused(browser: Browser, email: string, passw
   await page.context().close()
 }
 
-
 /** Creates a project from the Projects page and returns its id. */
 export async function createProject(page: Page, name: string) {
   await page.goto('/projects')
