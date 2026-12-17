@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { ExternalLink, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { authApi } from '@/api/endpoints'
@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { FormError, FormField } from '@/components/common/FormField'
 import { PageHeader } from '@/components/common/PageHeader'
 import { UserAvatar } from '@/components/common/UserAvatar'
-import { changePasswordSchema, type ChangePasswordValues } from '@/features/auth/schemas'
 import { useAuth, useCurrentUser } from '@/features/auth/use-auth'
 import { applyFieldErrors, errorMessage } from '@/lib/errors'
 import { formatLongDay } from '@/lib/format'
@@ -21,7 +20,10 @@ const profileSchema = z.object({
   jobTitle: z.string().trim().max(100, 'Job title must be at most 100 characters.'),
 })
 
-/** User profile (claude.md §4): name, job title and password. Role and email are managed by IT. */
+/**
+ * User profile (claude.md §4): name and job title. Role is managed by IT; the password and the sign-in
+ * email belong to the Keycloak account and are changed there.
+ */
 export function ProfilePage() {
   const user = useCurrentUser()
   return (
@@ -38,7 +40,7 @@ export function ProfilePage() {
         </div>
       </section>
       <ProfileForm />
-      <PasswordForm />
+      <SignInCard />
     </div>
   )
 }
