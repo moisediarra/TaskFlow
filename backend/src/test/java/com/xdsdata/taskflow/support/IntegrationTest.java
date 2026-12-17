@@ -86,12 +86,21 @@ public abstract class IntegrationTest {
 	 * account is created, or claimed, on its first authenticated request.
 	 */
 	protected Session login(String email, String password) throws Exception {
+		MvcResult result = signIn(email, password);
+		if (result.getResponse().getStatus() == HttpStatus.UNAUTHORIZED.value()) {
+			// Signing out everywhere refuses every token issued up to the end of that second, and a test gets
+			// that far inside one. A person never would, so waiting it out keeps the test honest.
+			Thread.sleep(1100);
+			result = signIn(email, password);
+		}
+		assertThat(result.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
+		return new Session(result.getRequest().getHeader(HttpHeaders.AUTHORIZATION).substring("Bearer ".length()),
+				UUID.fromString(read(result, "$.id")), read(result, "$.email"), read(result, "$.name"));
+	}
+
+	private MvcResult signIn(String email, String password) throws Exception {
 		String token = keycloak.signIn(email, password);
-		MvcResult result = mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-			.andExpect(status().isOk())
-			.andReturn();
-		return new Session(token, UUID.fromString(read(result, "$.id")), read(result, "$.email"),
-				read(result, "$.name"));
+		return mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andReturn();
 	}
 
 	// ---- requests ----
