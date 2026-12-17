@@ -1,0 +1,85 @@
+package com.xdsdata.taskflow.support;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+
+import com.xdsdata.taskflow.common.AppProperties;
+
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Talks to the Keycloak container the way the outside world does, for the two things the application
+ * itself never does: creating the kind of account someone gets by signing up on Keycloak's own
+ * registration page (no TaskFlow role at all), and signing in to obtain an access token.
+ */
+public class KeycloakTestAdmin {
+
+	private final RestClient http = RestClient.create();
+
+	private final AppProperties.Keycloak keycloak;
+
+	public KeycloakTestAdmin(AppProperties.Keycloak keycloak) {
+		this.keycloak = keycloak;
+	}
+
+	/** An account with a usable password and no realm role, as self-registration produces. */
+	public String createSelfRegisteredAccount(String name, String email, String password) {
+		int space = name.indexOf(' ');
+		URI location = http.post()
+			.uri(keycloak.adminRealmUrl() + "/users")
+			.header("Authorization", "Bearer " + serviceAccountToken())
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(Map.of("username", email, "email", email, "firstName",
+					space < 0 ? name : name.substring(0, space), "lastName",
+					space < 0 ? "" : name.substring(space + 1), "enabled", true, "emailVerified", true, "credentials",
+					List.of(Map.of("type", "password", "value", password, "temporary", false))))
+			.retrieve()
+			.toBodilessEntity()
+			.getHeaders()
+			.getLocation();
+		String path = location == null ? "" : location.getPath();
+		return path.substring(path.lastIndexOf('/') + 1);
+	}
+
+	/** Signs in with a password and returns the access token, as the browser would hold it. */
+	public String signIn(String email, String password) {
+		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("grant_type", "password");
+		form.add("client_id", keycloak.confirmClientId());
+		form.add("client_secret", keycloak.confirmClientSecret());
+		form.add("username", email);
+		form.add("password", password);
+		form.add("scope", "openid");
+		return token(form);
+	}
+
+	private String serviceAccountToken() {
+		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("grant_type", "client_credentials");
+		form.add("client_id", keycloak.adminClientId());
+		form.add("client_secret", keycloak.adminClientSecret());
+		return token(form);
+	}
+
+	private String token(MultiValueMap<String, String> form) {
+		TokenResponse response = http.post()
+			.uri(keycloak.tokenUri())
+			.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+			.accept(MediaType.APPLICATION_JSON)
+			.body(form)
+			.retrieve()
+			.body(TokenResponse.class);
+		if (response == null || response.access_token() == null) {
+			throw new IllegalStateException("Keycloak returned no access token");
+		}
+		return response.access_token();
+	}
+
+	record TokenResponse(String access_token) {
+	}
+
+}

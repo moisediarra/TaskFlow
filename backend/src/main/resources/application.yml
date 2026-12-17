@@ -67,8 +67,9 @@ app:
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:5173}
   timezone: ${APP_TIMEZONE:UTC}
-  # Role for a Keycloak account that carries none of TaskFlow's realm roles.
-  default-role: ${APP_DEFAULT_ROLE:MEMBER}
+  # Role for a Keycloak account carrying none of TaskFlow's realm roles, which is what someone who signs
+  # up through Keycloak gets until an IT Manager changes it.
+  default-role: ${APP_DEFAULT_ROLE:PROJECT_OWNER}
   rate-limit-enabled: ${APP_RATE_LIMIT_ENABLED:true}
   bootstrap:
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
