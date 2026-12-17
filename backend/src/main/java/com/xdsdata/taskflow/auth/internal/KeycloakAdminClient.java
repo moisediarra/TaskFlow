@@ -89,8 +89,38 @@ class KeycloakAdminClient {
 	void updateUser(String keycloakId, String name, String email) {
 		Map<String, Object> body = Map.of("username", email, "email", email, "firstName", firstName(name), "lastName",
 				lastName(name), "emailVerified", true);
-		execute("update the account",
-				http.put().uri(USERS + "/{id}", keycloakId).contentType(MediaType.APPLICATION_JSON).body(body));
+		call("update the account",
+				() -> http.put()
+					.uri(USERS + "/{id}", keycloakId)
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(body)
+					.exchange((request, response) -> {
+						if (response.getStatusCode().value() == 409) {
+							throw new ConflictException("EMAIL_TAKEN", "An account with this email already exists.",
+									"email");
+						}
+						if (!response.getStatusCode().is2xxSuccessful()) {
+							throw refused("update the account", response.getStatusCode().value());
+						}
+						return null;
+					}));
+	}
+
+	/**
+	 * Whether the realm still has this account. Asked before a profile is created for a token, so one issued
+	 * shortly before an account was deleted cannot bring that person back with a fresh, empty profile.
+	 */
+	boolean accountExists(String keycloakId) {
+		return Boolean.TRUE.equals(call("look up the account",
+				() -> http.get().uri(USERS + "/{id}", keycloakId).exchange((request, response) -> {
+					if (response.getStatusCode().value() == 404) {
+						return false;
+					}
+					if (!response.getStatusCode().is2xxSuccessful()) {
+						throw refused("look up the account", response.getStatusCode().value());
+					}
+					return true;
+				})));
 	}
 
 	/** A disabled account cannot sign in, and Keycloak stops issuing tokens for it. */
