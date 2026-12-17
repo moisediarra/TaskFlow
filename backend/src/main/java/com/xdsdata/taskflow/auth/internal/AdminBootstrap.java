@@ -58,8 +58,12 @@ class AdminBootstrap implements ApplicationRunner {
 			}
 			return;
 		}
-		if (users.findByEmail(email).isPresent()) {
-			if (!users.anyItManagerExists()) {
+		Optional<User> profile = users.findByEmail(email);
+		if (profile.isPresent()) {
+			if (needsKeycloakAccount(profile.get())) {
+				adopt(profile.get(), password);
+			}
+			else if (!users.anyItManagerExists()) {
 				log.warn("APP_BOOTSTRAP_ADMIN_EMAIL {} belongs to an account that is not an active IT Manager, and no "
 						+ "active IT Manager exists. Nothing was changed; promote that account in the database or use "
 						+ "another email.", email);
