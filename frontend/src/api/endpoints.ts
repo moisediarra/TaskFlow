@@ -45,6 +45,9 @@ export const authApi = {
   config: () => data(authHttp.get<AuthConfig>('/auth/config')),
   me: () => data(http.get<Profile>('/auth/me')),
   updateProfile: (body: { name: string; jobTitle: string | null }) => data(http.patch<Profile>('/users/me', body)),
+}
+
+export const projectsApi| null }) => data(http.patch<Profile>('/users/me', body)),
 
 export const projectsApi = {
   list: () => data(http.get<ProjectSummary[]>('/projects')),
