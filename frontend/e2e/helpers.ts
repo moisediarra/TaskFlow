@@ -25,13 +25,21 @@ export async function newPage(browser: Browser) {
  */
 const SIGN_IN_FORM = '#username'
 
+/** The app's own shell, which it renders only once somebody is signed in. */
+const appShell = (page: Page) => page.getByRole('link', { name: 'TaskFlow home' })
+
 /**
  * On every load the app asks Keycloak, in a hidden frame, whether this browser already has a session, and
- * sends it on to the sign-in page when it does not. Both outcomes end with the loading screen gone, so
- * that is what tells a test the page it is looking at is the final one.
+ * sends it on to the sign-in page when it does not. Waiting for whichever of those two ends arrives is the
+ * only reliable gate: the app's loading screen is briefly absent before it has even started.
  */
 async function settled(page: Page) {
-  await expect(page.getByText('Loading TaskFlow…')).toHaveCount(0, { timeout: 30_000 })
+  await Promise.any([
+    page.locator(SIGN_IN_FORM).waitFor({ state: 'visible', timeout: 30_000 }),
+    appShell(page).waitFor({ state: 'visible', timeout: 30_000 }),
+  ]).catch(() => {
+    throw new Error(`Neither the sign-in page nor the app appeared at ${page.url()}`)
+  })
 }
 
 /** True while the browser is sitting on the Keycloak sign-in page. */
@@ -41,9 +49,8 @@ async function awaitingSignIn(page: Page) {
 
 /** Waits until Keycloak has handed the browser back to TaskFlow. */
 async function expectSignedIn(page: Page) {
+  await expect(appShell(page)).toBeVisible({ timeout: 30_000 })
   await expect(page).not.toHaveURL(/\/auth\/realms\//)
-  await settled(page)
-  await expect(page.locator(SIGN_IN_FORM)).toHaveCount(0)
 }
 
 /** Creates an account through Keycloak's registration page; the new user ends up signed in. */
