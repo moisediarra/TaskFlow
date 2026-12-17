@@ -2,6 +2,7 @@ package com.xdsdata.taskflow.users;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -139,7 +140,10 @@ public class UserService {
 		events.publishEvent(new UserSessionsEnded(userId));
 	}
 
-	/** Whether an access token issued at {@code issuedAt} is from before the user was signed out everywhere. */
+	/**
+	 * Whether an access token issued at {@code issuedAt} is from before the user was signed out everywhere.
+	 * Tokens carry whole seconds, so one issued during the second of the sign-out counts as being after it.
+	 */
 	public boolean isSessionCurrent(User user, Instant issuedAt) {
 		Instant revokedAt = user.getSessionsRevokedAt();
 		return revokedAt == null || issuedAt == null || !issuedAt.isBefore(revokedAt);
