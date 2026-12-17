@@ -1,14 +1,9 @@
 package com.xdsdata.taskflow.auth.internal;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.web.RequestIdFilter;
 
@@ -21,14 +16,13 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
@@ -38,8 +32,9 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Stateless API security: every request carries a short-lived JWT access token. Authorization is enforced
- * here at URL level and again inside each service for object-level checks (claude.md §32).
+ * Stateless API security: every request carries an access token issued by Keycloak, which TaskFlow checks
+ * against the realm's published signing keys. Authorization is enforced here at URL level and again inside
+ * each service for object-level checks (claude.md §32).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -48,8 +43,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 class SecurityConfig {
 
 	/** Endpoints that work without an access token (any bearer header sent to them is ignored). */
-	static final Set<String> PUBLIC_AUTH_PATHS = Set.of("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-			"/api/auth/logout", "/api/auth/forgot-password", "/api/auth/reset-password");
+	static final Set<String> PUBLIC_AUTH_PATHS = Set.of("/api/auth/config");
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthUserConverter authUserConverter,
@@ -93,30 +87,27 @@ class SecurityConfig {
 		return request -> PUBLIC_AUTH_PATHS.contains(request.getRequestURI()) ? null : delegate.resolve(request);
 	}
 
+	/**
+	 * Signatures are checked against the realm's published keys, which are fetched from Keycloak directly
+	 * and cached; the issuer the token claims is the public URL the browser used, which may differ.
+	 */
 	@Bean
-	SecretKey jwtSigningKey(AppProperties properties) {
-		String secret = properties.jwt().secret();
-		if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
-			throw new IllegalStateException("JWT_SECRET must be set to at least 32 characters (see .env.example).");
+	JwtDecoder jwtDecoder(AppProperties properties) {
+		AppProperties.Keycloak keycloak = properties.keycloak();
+		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keycloak.jwkSetUri()).build();
+		OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithIssuer(keycloak.issuerUri());
+		String audience = keycloak.audience();
+		if (audience != null && !audience.isBlank()) {
+			validator = JwtValidators.createDefault(validator, audienceValidator(audience));
 		}
-		return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-	}
-
-	@Bean
-	JwtDecoder jwtDecoder(SecretKey jwtSigningKey) {
-		NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey).macAlgorithm(MacAlgorithm.HS256).build();
-		decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(AccessTokenService.ISSUER));
+		decoder.setJwtValidator(validator);
 		return decoder;
 	}
 
-	@Bean
-	JwtEncoder jwtEncoder(SecretKey jwtSigningKey) {
-		return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSigningKey));
-	}
-
-	@Bean
-	PasswordEncoder passwordEncoder() {
-		return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+	/** Refuses a token the realm minted for a different application. */
+	private static OAuth2TokenValidator<Jwt> audienceValidator(String audience) {
+		return new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
+				claim -> claim != null && claim.contains(audience));
 	}
 
 	@Bean
