@@ -112,12 +112,12 @@ class KeycloakAdminClient {
 			execute("change the role", http.method(HttpMethod.DELETE)
 				.uri(USERS + "/{id}/role-mappings/realm", keycloakId)
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(List.of(realmRole(previous))));
+				.body(List.of(realmRole(previous, keycloakId))));
 		}
 		execute("change the role", http.post()
 			.uri(USERS + "/{id}/role-mappings/realm", keycloakId)
 			.contentType(MediaType.APPLICATION_JSON)
-			.body(List.of(realmRole(role))));
+			.body(List.of(realmRole(role, keycloakId))));
 	}
 
 	/** Ends every Keycloak session of the account, so no further access token can be minted for it. */
