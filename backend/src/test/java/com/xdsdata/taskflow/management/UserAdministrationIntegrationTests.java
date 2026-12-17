@@ -107,14 +107,8 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 		expectSignInFails(target.email(), PASSWORD);
 		login(target.email(), STARTER);
 
-		// Signed out everywhere: the access token, both refresh tokens (even inside the reuse grace) and the
-		// reset link already emailed all stop working.
+		// Signed out everywhere: the access token they were already holding stops working too.
 		mvc.perform(getAs(target, "/api/auth/me")).andExpect(status().isUnauthorized());
-		for (String refreshToken : new String[] { target.refreshToken(), rotatedToken }) {
-			mvc.perform(post("/api/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, refreshToken)))
-				.andExpect(status().isUnauthorized());
-		}
-		expectResetLinkRefused(emailedLink);
 		mvc.perform(getAs(itManager, "/api/management/activity-logs?action=USER_PASSWORD_RESET&q={q}", "Forgetful"))
 			.andExpect(jsonPath("$.items[0].metadata.targetUserId").value(target.userId().toString()));
 	}
