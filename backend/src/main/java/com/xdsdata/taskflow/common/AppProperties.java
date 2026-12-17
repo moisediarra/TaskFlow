@@ -36,12 +36,14 @@ public record AppProperties(
 	 * this is also the URL the browser is sent to
 	 * @param internalUrl how this server reaches Keycloak (server-to-server), without the realm path; blank
 	 * means "the same host as {@code issuerUri}", which is the case outside Docker
+	 * @param audience value every access token must carry in its {@code aud} claim, so a token minted for
+	 * another application is not accepted here; blank turns the check off
 	 * @param webClientId public client the single-page app signs in with (Authorization Code + PKCE)
 	 * @param adminClientId confidential client whose service account administers realm users
 	 * @param confirmClientId confidential client used only to re-check a password someone just typed
 	 */
-	public record Keycloak(String issuerUri, String internalUrl, String webClientId, String adminClientId,
-			String adminClientSecret, String confirmClientId, String confirmClientSecret) {
+	public record Keycloak(String issuerUri, String internalUrl, String audience, String webClientId,
+			String adminClientId, String adminClientSecret, String confirmClientId, String confirmClientSecret) {
 
 		public Keycloak {
 			issuerUri = trimTrailingSlash(issuerUri);
