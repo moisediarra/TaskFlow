@@ -83,6 +83,9 @@ function UserForm({ user, onClose, onSaved }: { user?: UserRow; onClose: () => v
   const baseId = useId()
   const id = (field: string) => `${baseId}-${field}`
   const queryClient = useQueryClient()
+  const { roles, hint: roleHint } = useRoles()
+  // The catalog is most privileged first, so the last entry is the safest starting point for a new account.
+  const leastPrivileged = roles.at(-1)?.name ?? ''
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
