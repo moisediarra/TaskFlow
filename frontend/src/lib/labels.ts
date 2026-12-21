@@ -45,20 +45,7 @@ export const PRIORITY_BADGE: Record<TaskPriority, string> = {
   LOW: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
 }
 
-export const ROLES: Role[] = ['IT_MANAGER', 'PROJECT_OWNER', 'MEMBER']
-
-export const ROLE_LABEL: Record<Role, string> = {
-  IT_MANAGER: 'IT Manager',
-  PROJECT_OWNER: 'Project Owner',
-  MEMBER: 'Member',
-}
-
-/** What each global role allows, shown where an IT Manager picks one. */
-export const ROLE_HINT: Record<Role, string> = {
-  IT_MANAGER: 'Sees every project and person, and manages accounts.',
-  PROJECT_OWNER: 'Creates projects and manages their members and tasks.',
-  MEMBER: 'Works on the projects they are added to.',
-}
+// Roles are configured per installation; their names and labels come from useRoles().
 
 /** Tag palette keys chosen by the server, mapped to badge classes (full class names for Tailwind). */
 export const TAG_COLORS: Record<string, string> = {

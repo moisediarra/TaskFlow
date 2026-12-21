@@ -30,6 +30,7 @@ export function UserDetailPage() {
   const { updateUser } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { roles, label: roleLabel, hint: roleHint } = useRoles()
   const [pending, setPending] = useState<PendingChange | null>(null)
   const [editing, setEditing] = useState(false)
   const [resetting, setResetting] = useState(false)
