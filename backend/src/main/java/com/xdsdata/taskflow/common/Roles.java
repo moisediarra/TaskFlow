@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,13 +41,19 @@ public class Roles {
 
 	private final Role defaultRole;
 
+	@Autowired
 	public Roles(AppProperties properties) {
-		this.byName = build(properties.roles());
+		this(properties.roles(), properties.defaultRole());
+	}
+
+	/** Builds a catalog straight from a configuration map, which is what the tests use. */
+	public Roles(Map<String, AppProperties.RoleDefinition> configured, String defaultRole) {
+		this.byName = build(configured);
 		this.ordered = byName.values()
 			.stream()
 			.sorted(Comparator.comparingInt(Role::rank).reversed().thenComparing(Role::name))
 			.toList();
-		this.defaultRole = resolveDefault(properties.defaultRole());
+		this.defaultRole = resolveDefault(defaultRole);
 		log.info("Roles configured: {}", ordered.stream().map(Roles::describe).toList());
 	}
 
