@@ -9,7 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.xdsdata.taskflow.common.Emails;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Permission;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.common.error.ConflictException;
 import com.xdsdata.taskflow.common.error.NotFoundException;
 import com.xdsdata.taskflow.users.internal.UserRepository;
@@ -36,11 +37,15 @@ public class UserService {
 
 	private final Clock clock;
 
-	UserService(UserRepository users, ApplicationEventPublisher events, EntityManager entityManager, Clock clock) {
+	private final Roles roles;
+
+	UserService(UserRepository users, ApplicationEventPublisher events, EntityManager entityManager, Clock clock,
+			Roles roles) {
 		this.users = users;
 		this.events = events;
 		this.entityManager = entityManager;
 		this.clock = clock;
+		this.roles = roles;
 	}
 
 	public Optional<User> findById(UUID id) {
@@ -74,7 +79,7 @@ public class UserService {
 
 	/** @param keycloakId the realm account this profile belongs to */
 	@Transactional
-	public User create(String keycloakId, String name, String email, Role role, String jobTitle) {
+	public User create(String keycloakId, String name, String email, String role, String jobTitle) {
 		if (users.existsByEmail(Emails.normalize(email))) {
 			throw new ConflictException("EMAIL_TAKEN", "An account with this email already exists.", "email");
 		}
@@ -163,7 +168,7 @@ public class UserService {
 	}
 
 	@Transactional
-	public User changeRole(UUID userId, Role role) {
+	public User changeRole(UUID userId, String role) {
 		User user = getById(userId);
 		user.changeRole(role);
 		return user;
@@ -176,14 +181,18 @@ public class UserService {
 		return user;
 	}
 
-	/** Locks the active IT Manager rows for the current transaction and returns them. */
+	/**
+	 * Locks, for the current transaction, every active account whose role can administer accounts. The last
+	 * of them cannot be demoted, deactivated or deleted, whatever the role is called.
+	 */
 	@Transactional
-	public List<User> lockActiveItManagers() {
-		return users.lockByRoleAndStatus(Role.IT_MANAGER, UserStatus.ACTIVE);
+	public List<User> lockActiveAccountAdmins() {
+		return users.lockByRoleInAndStatus(roles.namesWith(Permission.MANAGE_ACCOUNTS), UserStatus.ACTIVE);
 	}
 
-	public boolean anyItManagerExists() {
-		return users.existsByRoleAndStatus(Role.IT_MANAGER, UserStatus.ACTIVE);
+	/** Whether anyone can still administer accounts; false on an empty database, before the first one. */
+	public boolean anyAccountAdminExists() {
+		return users.existsByRoleInAndStatus(roles.namesWith(Permission.MANAGE_ACCOUNTS), UserStatus.ACTIVE);
 	}
 
 }
