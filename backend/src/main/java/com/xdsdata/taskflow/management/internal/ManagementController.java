@@ -11,6 +11,7 @@ import com.xdsdata.taskflow.activity.ActivityDto;
 import com.xdsdata.taskflow.activity.ActivityFilter;
 import com.xdsdata.taskflow.activity.ActivityService;
 import com.xdsdata.taskflow.common.AuthUser;
+import com.xdsdata.taskflow.common.Permission;
 import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.common.web.CursorPage;
 import com.xdsdata.taskflow.common.web.PageResponse;
@@ -53,10 +54,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** IT Management endpoints; restricted to IT Managers here and at URL level. */
+/**
+ * IT Management endpoints. Each one names the permission it needs rather than a role, so a role added to
+ * {@code app.roles} reaches exactly what its permissions allow; the URL rule in {@code SecurityConfig}
+ * keeps everyone else out of the area entirely.
+ */
 @RestController
 @RequestMapping("/api/management")
-@PreAuthorize("hasRole('IT_MANAGER')")
 class ManagementController {
 
 	private final ManagementService management;
@@ -78,11 +82,13 @@ class ManagementController {
 		this.clock = clock;
 	}
 
+	@PreAuthorize(Permission.Check.VIEW_ALL_WORK)
 	@GetMapping("/overview")
 	OverviewDto overview() {
 		return management.overview();
 	}
 
+	@PreAuthorize(Permission.Check.VIEW_ALL_WORK)
 	@GetMapping("/team-activity")
 	PageResponse<WorkItemDto> teamActivity(@RequestParam(required = false) UUID userId,
 			@RequestParam(required = false) UUID projectId, @RequestParam(required = false) List<TaskStatus> status,
@@ -92,12 +98,14 @@ class ManagementController {
 		return management.teamActivity(new TeamActivityFilter(userId, projectId, status, priority, due), page, size);
 	}
 
+	@PreAuthorize(Permission.Check.VIEW_ALL_WORK)
 	@GetMapping("/workload")
 	WorkloadDto workload() {
 		return management.workload();
 	}
 
 	/** {@code from}/{@code to} are inclusive calendar days in the application time zone. */
+	@PreAuthorize(Permission.Check.VIEW_ACTIVITY_LOG)
 	@GetMapping("/activity-logs")
 	CursorPage<ActivityDto> activityLogs(@RequestParam(required = false) UUID userId,
 			@RequestParam(required = false) UUID projectId, @RequestParam(required = false) ActivityAction action,
@@ -109,6 +117,7 @@ class ManagementController {
 		return activity.search(new ActivityFilter(userId, projectId, action, fromInstant, toInstant, q), cursor, limit);
 	}
 
+	@PreAuthorize(Permission.Check.READ_ACCOUNTS)
 	@GetMapping("/users")
 	PageResponse<UserRowDto> users(@RequestParam(required = false) String q, @RequestParam(required = false) String role,
 			@RequestParam(required = false) UserStatus status, @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -116,35 +125,41 @@ class ManagementController {
 		return management.users(q, role, status, page, size);
 	}
 
+	@PreAuthorize(Permission.Check.READ_ACCOUNTS)
 	@GetMapping("/users/{userId}")
 	UserDetailDto user(@PathVariable UUID userId) {
 		return management.user(userId);
 	}
 
+	@PreAuthorize(Permission.Check.MANAGE_ACCOUNTS)
 	@PostMapping("/users")
 	@ResponseStatus(HttpStatus.CREATED)
 	UserRowDto createUser(@AuthenticationPrincipal AuthUser actor, @Valid @RequestBody CreateUserRequest request) {
 		return userAdmin.create(actor, request);
 	}
 
+	@PreAuthorize(Permission.Check.MANAGE_ACCOUNTS)
 	@PutMapping("/users/{userId}")
 	UserRowDto updateUser(@AuthenticationPrincipal AuthUser actor, @PathVariable UUID userId,
 			@Valid @RequestBody UpdateUserRequest request) {
 		return userAdmin.updateDetails(actor, userId, request);
 	}
 
+	@PreAuthorize(Permission.Check.MANAGE_ACCOUNTS)
 	@PatchMapping("/users/{userId}/role")
 	UserRowDto changeRole(@AuthenticationPrincipal AuthUser actor, @PathVariable UUID userId,
 			@Valid @RequestBody ChangeRoleRequest request) {
 		return userAdmin.changeRole(actor, userId, request.role(), request.currentPassword());
 	}
 
+	@PreAuthorize(Permission.Check.MANAGE_ACCOUNTS)
 	@PatchMapping("/users/{userId}/status")
 	UserRowDto changeStatus(@AuthenticationPrincipal AuthUser actor, @PathVariable UUID userId,
 			@Valid @RequestBody ChangeStatusRequest request) {
 		return userAdmin.changeStatus(actor, userId, request.status(), request.currentPassword());
 	}
 
+	@PreAuthorize(Permission.Check.MANAGE_ACCOUNTS)
 	@PostMapping("/users/{userId}/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void resetPassword(@AuthenticationPrincipal AuthUser actor, @PathVariable UUID userId,
@@ -152,6 +167,7 @@ class ManagementController {
 		userAdmin.resetPassword(actor, userId, request.newPassword(), request.confirmPassword(), request.currentPassword());
 	}
 
+	@PreAuthorize(Permission.Check.MANAGE_ACCOUNTS)
 	@DeleteMapping("/users/{userId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deleteUser(@AuthenticationPrincipal AuthUser actor, @PathVariable UUID userId,
@@ -159,6 +175,7 @@ class ManagementController {
 		userAdmin.delete(actor, userId, request.currentPassword());
 	}
 
+	@PreAuthorize(Permission.Check.VIEW_ALL_WORK)
 	@GetMapping("/projects")
 	PageResponse<ProjectSummaryDto> projects(@AuthenticationPrincipal AuthUser viewer,
 			@RequestParam(required = false) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
