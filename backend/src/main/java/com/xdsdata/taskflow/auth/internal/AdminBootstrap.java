@@ -79,49 +79,51 @@ class AdminBootstrap implements ApplicationRunner {
 		String email = bootstrap == null ? null : bootstrap.adminEmail();
 		String password = bootstrap == null ? null : bootstrap.adminPassword();
 		if (email == null || email.isBlank() || password == null || password.isBlank()) {
-			if (!users.anyItManagerExists()) {
-				log.warn("No IT Manager account exists. Set APP_BOOTSTRAP_ADMIN_EMAIL and "
+			if (!users.anyAccountAdminExists()) {
+				log.warn("No account can administer accounts. Set APP_BOOTSTRAP_ADMIN_EMAIL and "
 						+ "APP_BOOTSTRAP_ADMIN_PASSWORD to create one.");
 			}
 			return;
 		}
+		Role role = bootstrapRole();
 		Optional<User> profile = users.findByEmail(email);
 		if (profile.isPresent()) {
 			if (needsKeycloakAccount(profile.get())) {
 				adopt(profile.get(), password);
 			}
-			else if (!users.anyItManagerExists()) {
-				log.warn("APP_BOOTSTRAP_ADMIN_EMAIL {} belongs to an account that is not an active IT Manager, and no "
-						+ "active IT Manager exists. Nothing was changed; promote that account in the database or use "
-						+ "another email.", email);
+			else if (!users.anyAccountAdminExists()) {
+				log.warn("APP_BOOTSTRAP_ADMIN_EMAIL {} belongs to an account that cannot administer accounts, and no "
+						+ "account can. Nothing was changed; give that account a role with {} in the database, or use "
+						+ "another email.", email, Permission.MANAGE_ACCOUNTS);
 			}
 			return;
 		}
-		// Only the first IT Manager comes from the environment: once one exists, accounts are managed in the app,
-		// and a bootstrap account an IT Manager renamed or deleted must not come back at the next start.
-		if (users.anyItManagerExists()) {
-			log.warn("APP_BOOTSTRAP_ADMIN_EMAIL {} has no account, but an active IT Manager already exists, so none was "
-					+ "created. IT Managers add accounts under Management > Users.", email);
+		// Only the first one comes from the environment: once it exists, accounts are managed in the app, and a
+		// bootstrap account an IT Manager renamed or deleted must not come back at the next start.
+		if (users.anyAccountAdminExists()) {
+			log.warn("APP_BOOTSTRAP_ADMIN_EMAIL {} has no account, but another account can already administer "
+					+ "accounts, so none was created. Accounts are added under Management > Users.", email);
 			return;
 		}
 		if (password.length() < PasswordPolicy.MIN_LENGTH) {
 			throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.");
 		}
-		String name = bootstrap.adminName() == null || bootstrap.adminName().isBlank() ? "IT Manager"
+		String name = bootstrap.adminName() == null || bootstrap.adminName().isBlank() ? role.label()
 				: bootstrap.adminName();
 		try {
-			create(name, email, password);
-			log.info("Created the IT Manager account {}", email);
+			create(name, email, password, role);
+			log.info("Created the {} account {}", role.name(), email);
 		}
 		catch (ApiException ex) {
 			// A Keycloak that is not up yet must not stop TaskFlow from starting; the next start retries.
-			log.error("Could not create the IT Manager account {}: {}", email, ex.getMessage());
+			log.error("Could not create the {} account {}: {}", role.name(), email, ex.getMessage());
 		}
 	}
 
-	/** An IT Manager from before Keycloak: the profile is here, but there is nothing to sign in with yet. */
+	/** An administrator from before Keycloak: the profile is here, but there is nothing to sign in with yet. */
 	private boolean needsKeycloakAccount(User profile) {
-		return profile.getKeycloakId() == null && profile.getRole() == Role.IT_MANAGER && profile.isActive();
+		return profile.getKeycloakId() == null && profile.isActive()
+				&& roles.byName(profile.getRole()).can(Permission.MANAGE_ACCOUNTS);
 	}
 
 	/**
