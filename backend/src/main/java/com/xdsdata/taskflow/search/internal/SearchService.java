@@ -93,7 +93,7 @@ class SearchService {
 			List<String> tags) {
 	}
 
-	record UserHit(UUID id, String name, String email, Role role, UserStatus status, String jobTitle) {
+	record UserHit(UUID id, String name, String email, String role, UserStatus status, String jobTitle) {
 	}
 
 	record ProjectHit(UUID id, String name, String description) {

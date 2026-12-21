@@ -74,7 +74,7 @@ public class UserService {
 	}
 
 	public ProfileDto getProfile(UUID id) {
-		return ProfileDto.from(getById(id));
+		return ProfileDto.from(getById(id), roles);
 	}
 
 	/** @param keycloakId the realm account this profile belongs to */
@@ -98,7 +98,7 @@ public class UserService {
 	public ProfileDto updateProfile(UUID userId, String name, String jobTitle) {
 		User user = getById(userId);
 		user.updateProfile(name, jobTitle);
-		return ProfileDto.from(user);
+		return ProfileDto.from(user, roles);
 	}
 
 	@Transactional

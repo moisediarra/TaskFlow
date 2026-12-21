@@ -52,7 +52,7 @@ final class ManagementDtos {
 			List<String> workloadWarnings, List<ActivityDto> recentActivity) {
 	}
 
-	record UserRowDto(UUID id, String name, String email, Role role, UserStatus status, String jobTitle,
+	record UserRowDto(UUID id, String name, String email, String role, UserStatus status, String jobTitle,
 			Instant createdAt, long projectCount, long activeTaskCount) {
 	}
 
