@@ -110,7 +110,7 @@ class ManagementController {
 	}
 
 	@GetMapping("/users")
-	PageResponse<UserRowDto> users(@RequestParam(required = false) String q, @RequestParam(required = false) Role role,
+	PageResponse<UserRowDto> users(@RequestParam(required = false) String q, @RequestParam(required = false) String role,
 			@RequestParam(required = false) UserStatus status, @RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
 		return management.users(q, role, status, page, size);

@@ -23,7 +23,7 @@ final class UserAdminRequests {
 			@NotBlank(message = "Full name is required.") @Size(max = 100, message = "Full name must be at most 100 characters.") String name,
 			@NotBlank(message = "Email is required.") @Email(message = "Enter a valid email address.") @Size(max = 254, message = "Email is too long.") String email,
 			@Size(max = 100, message = "Job title must be at most 100 characters.") String jobTitle,
-			@NotNull(message = "Role is required.") Role role,
+			@NotBlank(message = "Role is required.") String role,
 			@NotBlank(message = "Password is required.") String password,
 			@NotBlank(message = "Please confirm the password.") String confirmPassword,
 			@NotBlank(message = CONFIRM) String currentPassword) {
@@ -41,7 +41,7 @@ final class UserAdminRequests {
 			@NotBlank(message = CONFIRM) String currentPassword) {
 	}
 
-	record ChangeRoleRequest(@NotNull(message = "Role is required.") Role role,
+	record ChangeRoleRequest(@NotBlank(message = "Role is required.") String role,
 			@NotBlank(message = CONFIRM) String currentPassword) {
 	}
 

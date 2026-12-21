@@ -197,7 +197,7 @@ class ManagementService {
 		return new WorkloadDto(rows, warnings, activeWarning, overdueWarning, scaleMax);
 	}
 
-	PageResponse<UserRowDto> users(String query, Role role, UserStatus status, int page, int size) {
+	PageResponse<UserRowDto> users(String query, String role, UserStatus status, int page, int size) {
 		String text = SearchText.normalize(query);
 		Specification<User> specification = (root, criteria, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();

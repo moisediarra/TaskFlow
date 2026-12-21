@@ -8,7 +8,7 @@ import java.util.UUID;
 import com.xdsdata.taskflow.auth.AccountSecurity;
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.AuthUser;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.projects.ProjectService;
 import com.xdsdata.taskflow.tasks.TaskPriority;
 import com.xdsdata.taskflow.tasks.TaskStatus;
@@ -81,11 +81,11 @@ class DemoDataSeeder implements ApplicationRunner {
 
 	private void seed(String password) {
 		LocalDate today = LocalDate.now(clock);
-		AuthUser mohammed = person("Mohammed Ali", "mohammed.ali", Role.PROJECT_OWNER, "Backend Developer", password);
-		AuthUser emma = person("Emma Wilson", "emma.wilson", Role.PROJECT_OWNER, "Product Manager", password);
-		AuthUser john = person("John Doe", "john.doe", Role.MEMBER, "Developer", password);
-		AuthUser sarah = person("Sarah Smith", "sarah.smith", Role.MEMBER, "UI/UX Designer", password);
-		AuthUser david = person("David Martin", "david.martin", Role.MEMBER, "QA Engineer", password);
+		AuthUser mohammed = person("Mohammed Ali", "mohammed.ali", Roles.PROJECT_OWNER, "Backend Developer", password);
+		AuthUser emma = person("Emma Wilson", "emma.wilson", Roles.PROJECT_OWNER, "Product Manager", password);
+		AuthUser john = person("John Doe", "john.doe", Roles.MEMBER, "Developer", password);
+		AuthUser sarah = person("Sarah Smith", "sarah.smith", Roles.MEMBER, "UI/UX Designer", password);
+		AuthUser david = person("David Martin", "david.martin", Roles.MEMBER, "QA Engineer", password);
 
 		UUID banking = projects.create(mohammed, "Mobile Banking App",
 				"Customer-facing banking app: accounts, payments and secure sign-in.").id();
@@ -135,10 +135,10 @@ class DemoDataSeeder implements ApplicationRunner {
 		task(emma, portal, "Accessibility review", null, TaskPriority.MEDIUM, null, TaskStatus.BACKLOG, null);
 	}
 
-	private AuthUser person(String name, String localPart, Role role, String jobTitle, String password) {
+	private AuthUser person(String name, String localPart, String role, String jobTitle, String password) {
 		// Through the regular path, so each demo person also gets a Keycloak account to sign in with.
 		User user = accounts.createAccount(name, localPart + DOMAIN, password, password, role, jobTitle);
-		return user.toAuthUser();
+		return user.toAuthUser(roles);
 	}
 
 	private UUID task(AuthUser owner, UUID projectId, String title, String description, TaskPriority priority,
