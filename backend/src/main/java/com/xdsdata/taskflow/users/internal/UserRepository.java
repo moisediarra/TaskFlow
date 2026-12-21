@@ -1,11 +1,11 @@
 package com.xdsdata.taskflow.users.internal;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserStatus;
 import jakarta.persistence.LockModeType;
@@ -23,7 +23,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
 	boolean existsByEmail(String email);
 
-	boolean existsByRoleAndStatus(Role role, UserStatus status);
+	boolean existsByRoleInAndStatus(Collection<String> roles, UserStatus status);
 
 	/**
 	 * Locks one row with a full {@code FOR UPDATE}, which (unlike JPA's pessimistic write lock on PostgreSQL)
@@ -41,9 +41,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 			+ "where u.id = :id and (u.sessionsRevokedAt is null or u.sessionsRevokedAt < :at)")
 	int revokeSessions(UUID id, Instant at);
 
-	/** Locks the matching rows so concurrent role/status changes cannot remove the last IT Manager. */
+	/**
+	 * Locks the matching rows so concurrent role and status changes cannot between them remove the last
+	 * account able to administer accounts.
+	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("select u from User u where u.role = :role and u.status = :status")
-	List<User> lockByRoleAndStatus(Role role, UserStatus status);
+	@Query("select u from User u where u.role in :roles and u.status = :status")
+	List<User> lockByRoleInAndStatus(Collection<String> roles, UserStatus status);
 
 }
