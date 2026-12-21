@@ -67,8 +67,36 @@ app:
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:5173}
   timezone: ${APP_TIMEZONE:UTC}
+  # The roles this installation has. To add one, add an entry here and a Keycloak realm role of the same
+  # name; nothing in the code needs to change. The key is the name, in capitals, and must match the realm
+  # role exactly. "rank" decides which role wins if an account is granted several: higher is stronger.
+  #
+  # Permissions (the whole list; anything else fails at startup):
+  #   VIEW_ALL_WORK     see every project, task and person, and search across all of them
+  #   VIEW_ACTIVITY_LOG read the organisation-wide activity log
+  #   MANAGE_ACCOUNTS   add, edit, deactivate and delete accounts, and change their role
+  #   CREATE_PROJECTS   create projects, becoming their owner
+  #
+  # A role with no permissions can still sign in, see the projects it belongs to and work on its tasks.
+  # At least one role must have MANAGE_ACCOUNTS, and default-role must not.
+  roles:
+    IT_MANAGER:
+      label: IT Manager
+      description: Sees every project and person, and manages accounts.
+      rank: 30
+      permissions: [VIEW_ALL_WORK, VIEW_ACTIVITY_LOG, MANAGE_ACCOUNTS, CREATE_PROJECTS]
+    PROJECT_OWNER:
+      label: Project Owner
+      description: Creates projects and manages their members and tasks.
+      rank: 20
+      permissions: [CREATE_PROJECTS]
+    MEMBER:
+      label: Member
+      description: Takes part in the projects they belong to.
+      rank: 10
+      permissions: []
   # Role for a Keycloak account carrying none of TaskFlow's realm roles, which is what someone who signs
-  # up through Keycloak gets until an IT Manager changes it.
+  # up through Keycloak gets until an IT Manager changes it. It must not grant MANAGE_ACCOUNTS.
   default-role: ${APP_DEFAULT_ROLE:PROJECT_OWNER}
   rate-limit-enabled: ${APP_RATE_LIMIT_ENABLED:true}
   bootstrap:
