@@ -7,7 +7,6 @@ import java.util.UUID;
 
 import com.xdsdata.taskflow.activity.ActivityDto;
 import com.xdsdata.taskflow.common.DueState;
-import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.projects.ProjectRole;
 import com.xdsdata.taskflow.tasks.TaskPriority;
 import com.xdsdata.taskflow.tasks.TaskStatus;
