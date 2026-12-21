@@ -18,7 +18,6 @@ import { useAuth, useCurrentUser } from '@/features/auth/use-auth'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useNotificationStream } from '@/features/notifications/use-notification-stream'
 import { GlobalSearch } from '@/features/search/GlobalSearch'
-import { useRoles } from '@/features/auth/use-roles'
 import { cn } from '@/lib/utils'
 
 /** Signed-in shell: Dashboard · Projects · (Management) · search · 🔔 · profile menu (claude.md §5). */
