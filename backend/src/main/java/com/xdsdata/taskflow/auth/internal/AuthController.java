@@ -2,8 +2,14 @@ package com.xdsdata.taskflow.auth.internal;
 
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.AuthUser;
+import com.xdsdata.taskflow.common.Permission;
+import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.users.ProfileDto;
 import com.xdsdata.taskflow.users.UserService;
+
+import java.util.List;
+import java.util.Set;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -25,9 +31,12 @@ class AuthController {
 
 	private final AppProperties.Keycloak keycloak;
 
-	AuthController(UserService users, AppProperties properties) {
+	private final Roles roles;
+
+	AuthController(UserService users, AppProperties properties, Roles roles) {
 		this.users = users;
 		this.keycloak = properties.keycloak();
+		this.roles = roles;
 	}
 
 	/**
@@ -49,9 +58,27 @@ class AuthController {
 	}
 
 	/**
+	 * The roles this installation has, most privileged first, so the app can label a role it has never heard
+	 * of and offer the right choices when an account's role is set. Any signed-in user may read it: it is a
+	 * list of names and descriptions, and what each one is allowed to do is enforced on every request.
+	 */
+	@GetMapping("/roles")
+	List<RoleDto> roles() {
+		return roles.all().stream().map(RoleDto::from).toList();
+	}
+
+	/**
 	 * @param accountUrl Keycloak's Account Console, where people change their own password and sign-in email
 	 */
 	record AuthConfig(String authServerUrl, String realm, String clientId, String accountUrl) {
+	}
+
+	record RoleDto(String name, String label, String description, Set<Permission> permissions) {
+
+		static RoleDto from(Role role) {
+			return new RoleDto(role.name(), role.label(), role.description(), role.permissions());
+		}
+
 	}
 
 }
