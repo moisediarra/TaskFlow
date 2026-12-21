@@ -1,4 +1,4 @@
-import type { ActivityAction, Role, TaskPriority, TaskStatus } from '@/api/types'
+import type { ActivityAction, TaskPriority, TaskStatus } from '@/api/types'
 
 export const STATUSES: TaskStatus[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE']
 
