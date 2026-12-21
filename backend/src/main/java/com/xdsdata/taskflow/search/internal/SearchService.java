@@ -11,7 +11,6 @@ import com.xdsdata.taskflow.activity.ActivityDto;
 import com.xdsdata.taskflow.activity.ActivityFilter;
 import com.xdsdata.taskflow.activity.ActivityService;
 import com.xdsdata.taskflow.common.AuthUser;
-import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.common.web.SearchText;
 import com.xdsdata.taskflow.tasks.Tag;
 import com.xdsdata.taskflow.tasks.Task;
