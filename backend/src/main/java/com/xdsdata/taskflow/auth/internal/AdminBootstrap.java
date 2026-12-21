@@ -3,7 +3,9 @@ package com.xdsdata.taskflow.auth.internal;
 import java.util.Optional;
 
 import com.xdsdata.taskflow.common.AppProperties;
+import com.xdsdata.taskflow.common.Permission;
 import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.common.error.ApiException;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
@@ -17,10 +19,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Self-registration never grants IT Manager rights, so the first IT Manager is created from
- * APP_BOOTSTRAP_ADMIN_EMAIL / APP_BOOTSTRAP_ADMIN_PASSWORD while no active IT Manager exists. The account is
- * created in Keycloak and in TaskFlow together; if Keycloak already has one with that email, its existing
- * password is kept and only the TaskFlow profile is added.
+ * Self-registration never grants the right to administer accounts, so the first account that can is created
+ * from APP_BOOTSTRAP_ADMIN_EMAIL / APP_BOOTSTRAP_ADMIN_PASSWORD while no such account exists. It is created
+ * in Keycloak and in TaskFlow together; if Keycloak already has one with that email, its existing password
+ * is kept and only the TaskFlow profile is added.
+ * <p>
+ * Which role it gets is APP_BOOTSTRAP_ADMIN_ROLE, IT_MANAGER by default. Any configured role will do as long
+ * as it grants {@link Permission#MANAGE_ACCOUNTS}, so an installation that renames or replaces the shipped
+ * roles can still bootstrap itself.
  */
 @Component
 @Order(1)
@@ -38,13 +44,33 @@ class AdminBootstrap implements ApplicationRunner {
 
 	private final AppProperties properties;
 
+	private final Roles roles;
+
 	AdminBootstrap(UserService users, KeycloakAdminClient keycloak, KeycloakAccounts accounts,
-			TransactionTemplate transaction, AppProperties properties) {
+			TransactionTemplate transaction, AppProperties properties, Roles roles) {
 		this.users = users;
 		this.keycloak = keycloak;
 		this.accounts = accounts;
 		this.transaction = transaction;
 		this.properties = properties;
+		this.roles = roles;
+	}
+
+	/** The role the bootstrap account gets; it has to be able to administer accounts, or it is pointless. */
+	private Role bootstrapRole() {
+		AppProperties.Bootstrap bootstrap = properties.bootstrap();
+		String name = bootstrap == null || bootstrap.adminRole() == null || bootstrap.adminRole().isBlank()
+				? Roles.IT_MANAGER : bootstrap.adminRole();
+		Role role = roles.find(name)
+			.orElseThrow(() -> new IllegalStateException("APP_BOOTSTRAP_ADMIN_ROLE is '" + name
+					+ "', which is not a configured role. Choose one of: "
+					+ roles.all().stream().map(Role::name).toList()));
+		if (!role.can(Permission.MANAGE_ACCOUNTS)) {
+			throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_ROLE is '" + role.name() + "', which does not grant "
+					+ Permission.MANAGE_ACCOUNTS + ", so the account it creates could not administer accounts. "
+					+ "Choose one of: " + roles.namesWith(Permission.MANAGE_ACCOUNTS));
+		}
+		return role;
 	}
 
 	@Override
