@@ -66,6 +66,16 @@ services:
       TASKFLOW_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8090}
       TASKFLOW_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?Set KEYCLOAK_ADMIN_CLIENT_SECRET in .env}
       TASKFLOW_CONFIRM_CLIENT_SECRET: ${KEYCLOAK_CONFIRM_CLIENT_SECRET:?Set KEYCLOAK_CONFIRM_CLIENT_SECRET in .env}
+      # Mail server Keycloak sends from: password resets, and e-mail verification if it is turned on.
+      # Leave SMTP_HOST empty to run without mail; "Forgot password?" then fails at send time.
+      TASKFLOW_SMTP_HOST: ${SMTP_HOST:-}
+      TASKFLOW_SMTP_PORT: ${SMTP_PORT:-587}
+      TASKFLOW_SMTP_FROM: ${SMTP_FROM:-}
+      TASKFLOW_SMTP_USER: ${SMTP_USER:-}
+      TASKFLOW_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Port 587 uses STARTTLS; port 465 uses implicit TLS, so set SSL true and STARTTLS false there.
+      TASKFLOW_SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      TASKFLOW_SMTP_SSL: ${SMTP_SSL:-false}
     volumes:
       - ./docker/keycloak:/opt/keycloak/data/import:ro
     ports:
