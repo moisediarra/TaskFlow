@@ -22,6 +22,7 @@ import { UserFormDialog } from './UserFormDialog'
 /** Users page (claude.md §31): search, filter by role, open details, add accounts. */
 export function UsersPage() {
   const navigate = useNavigate()
+  const { roles, label: roleLabel } = useRoles()
   const [text, setText] = useState('')
   const [role, setRole] = useState<Role | undefined>()
   const [status, setStatus] = useState<UserStatus | undefined>()
