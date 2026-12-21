@@ -34,7 +34,7 @@ public enum Permission {
 	/**
 	 * Ready-made expressions for {@code @PreAuthorize}, which needs compile-time constants. Writing them
 	 * here rather than as literals at each endpoint means a mistyped permission fails to compile instead of
-	 * quietly denying everyone; {@code PermissionTests} checks each one names a real permission.
+	 * quietly denying everyone; {@code RolesTests} checks each one names a real permission.
 	 */
 	public static final class Check {
 
