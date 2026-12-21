@@ -160,15 +160,72 @@ Each E2E run creates its own users and projects, so nothing needs resetting.
 
 Authorization runs in the backend services. The UI only hides what the backend would refuse anyway. A denied action returns **403**, a missing record **404**, and changing an ID in a URL never reveals another project's data.
 
-| Action | IT Manager | Project owner | Project member | Others |
+Nothing in the code compares role names. A role is a set of **permissions**, and every guard asks for the
+permission it needs, which is what lets you add roles without touching code.
+
+| Permission | What it opens |
+|---|---|
+| `VIEW_ALL_WORK` | Every project, task and person, whether a member or not: Management → Overview, Team Activity, Workload, Projects, the account list, and search across everything |
+| `VIEW_ACTIVITY_LOG` | Management → Activity Logs |
+| `MANAGE_ACCOUNTS` | Management → Users: add, edit, reset a password, change a role, deactivate, delete |
+| `CREATE_PROJECTS` | Creating a project, becoming its owner |
+
+A role holding none of them can still sign in, see the projects it belongs to and work on its tasks: that is
+the floor, not a permission. What the three shipped roles hold:
+
+| | IT_MANAGER | PROJECT_OWNER | MEMBER |
+|---|---|---|---|
+| `VIEW_ALL_WORK` | ✓ | ✗ | ✗ |
+| `VIEW_ACTIVITY_LOG` | ✓ | ✗ | ✗ |
+| `MANAGE_ACCOUNTS` | ✓ | ✗ | ✗ |
+| `CREATE_PROJECTS` | ✓ | ✓ | ✗ |
+
+Membership of a project is separate from all of this, and is not configurable:
+
+| Action | Sees everything | Project owner | Project member | Others |
 |---|---|---|---|---|
-| Create a project | ✓ | ✓ | ✗ when the global role is MEMBER | — |
 | View a project, its board, members, overview and activity | ✓ (read-only) | ✓ | ✓ | 403 |
 | Edit or delete a project, add or remove members | only as owner (deleting an account removes that person from every project) | ✓ | ✗ | 403 |
 | Create, delete or (re)assign tasks, create tags | only as owner | ✓ | ✗ | 403 |
 | Edit or move a task | only as owner or assignee | ✓ any task | ✓ tasks assigned to them | 403 |
-| Management pages, global search | ✓ | ✗ | ✗ | ✗ |
-| Manage accounts: add, edit name, email and job title, reset password, change role, deactivate or reactivate, delete | ✓ | ✗ | ✗ | ✗ |
+
+### Adding a role
+
+Two steps, no code and no rebuild:
+
+1. **Add a realm role** in Keycloak of exactly that name (admin console → Realm roles → Create role), or add
+   it to `docker/keycloak/taskflow-realm.json` before the realm is first imported.
+2. **Describe it** under `app.roles` in the backend's configuration:
+
+   ```yaml
+   app:
+     roles:
+       AUDITOR:
+         label: Auditor
+         description: Reads everything, changes nothing.
+         rank: 25
+         permissions: [VIEW_ALL_WORK, VIEW_ACTIVITY_LOG]
+   ```
+
+   In Docker, pass it as environment variables instead of editing the image:
+
+   ```
+   APP_ROLES_AUDITOR_LABEL=Auditor
+   APP_ROLES_AUDITOR_DESCRIPTION=Reads everything, changes nothing.
+   APP_ROLES_AUDITOR_RANK=25
+   APP_ROLES_AUDITOR_PERMISSIONS_0=VIEW_ALL_WORK
+   APP_ROLES_AUDITOR_PERMISSIONS_1=VIEW_ACTIVITY_LOG
+   ```
+
+The role then appears wherever a role is chosen or shown, because the app reads the catalogue from
+`GET /api/auth/roles` rather than being built with it. `rank` settles which role wins if an account is
+granted several (higher is stronger); it has no other meaning.
+
+The backend refuses to start on a configuration that would lock you out or quietly do nothing: a permission
+it does not recognise, a name that cannot be a realm role, no role at all with `MANAGE_ACCOUNTS`, or an
+`APP_DEFAULT_ROLE` that is missing or can manage accounts. A realm role with no `app.roles` entry is
+ignored, so the realm can serve other applications; and an account whose role is later removed from the
+configuration keeps working but permits nothing.
 
 - **Self-registration.** People register on Keycloak's own page. Keycloak grants them no TaskFlow role, so they get `APP_DEFAULT_ROLE` (`PROJECT_OWNER`) until an IT Manager changes it.
 - **Account administration** (Management → Users):
