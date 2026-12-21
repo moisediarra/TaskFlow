@@ -103,6 +103,8 @@ app:
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
     admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
     admin-name: ${APP_BOOTSTRAP_ADMIN_NAME:IT Manager}
+    # Role the first account gets. Any role in app.roles that grants MANAGE_ACCOUNTS will do.
+    admin-role: ${APP_BOOTSTRAP_ADMIN_ROLE:IT_MANAGER}
   seed:
     demo: ${APP_SEED_DEMO:false}
     demo-password: ${APP_SEED_DEMO_PASSWORD:}
