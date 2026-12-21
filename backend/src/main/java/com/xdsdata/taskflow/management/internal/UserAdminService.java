@@ -11,7 +11,9 @@ import com.xdsdata.taskflow.activity.ActivityAction;
 import com.xdsdata.taskflow.activity.ActivityService;
 import com.xdsdata.taskflow.auth.AccountSecurity;
 import com.xdsdata.taskflow.common.AuthUser;
+import com.xdsdata.taskflow.common.Permission;
 import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.common.error.BadRequestException;
 import com.xdsdata.taskflow.common.error.ConflictException;
 import com.xdsdata.taskflow.management.internal.ManagementDtos.UserRowDto;
@@ -53,25 +55,37 @@ class UserAdminService {
 
 	private final ProjectService projects;
 
+	private final Roles roles;
+
 	UserAdminService(UserService users, AccountSecurity accountSecurity, ActivityService activity,
-			ManagementService management, ProjectService projects) {
+			ManagementService management, ProjectService projects, Roles roles) {
 		this.users = users;
 		this.accountSecurity = accountSecurity;
 		this.activity = activity;
 		this.management = management;
 		this.projects = projects;
+		this.roles = roles;
+	}
+
+	/** Rejects a role the installation does not have, so a typo is a 400 and never a half-made account. */
+	private Role require(String name) {
+		return roles.find(name)
+			.orElseThrow(() -> new BadRequestException("UNKNOWN_ROLE",
+					"\"" + name + "\" is not a role here. Choose one of: "
+							+ roles.all().stream().map(Role::label).toList() + ".",
+					"role"));
 	}
 
 	@Transactional
 	UserRowDto create(AuthUser actor, CreateUserRequest request) {
 		accountSecurity.verifyPassword(actor.id(), request.currentPassword());
+		Role role = require(request.role());
 		User user = accountSecurity.createAccount(request.name(), request.email(), request.password(),
-				request.confirmPassword(), request.role(), request.jobTitle());
+				request.confirmPassword(), role.name(), request.jobTitle());
 		Map<String, Object> metadata = about(user);
-		metadata.put("role", user.getRole().name());
+		metadata.put("role", role.name());
 		activity.record(actor, ActivityAction.USER_CREATED, null, null,
-				"%s created an account for %s (%s).".formatted(actor.name(), user.getName(), user.getRole().label()),
-				metadata);
+				"%s created an account for %s (%s).".formatted(actor.name(), user.getName(), role.label()), metadata);
 		return management.row(user);
 	}
 
@@ -112,14 +126,16 @@ class UserAdminService {
 	}
 
 	@Transactional
-	UserRowDto changeRole(AuthUser actor, UUID userId, Role role, String currentPassword) {
+	UserRowDto changeRole(AuthUser actor, UUID userId, String roleName, String currentPassword) {
+		Role role = require(roleName);
 		User target = authorize(actor, userId, currentPassword, "You can't change your own role.");
-		Role previous = target.getRole();
-		if (previous != role) {
-			if (previous == Role.IT_MANAGER && target.isActive()) {
-				requireAnotherItManager();
+		Role previous = roles.byName(target.getRole());
+		if (!previous.name().equals(role.name())) {
+			if (previous.can(Permission.MANAGE_ACCOUNTS) && !role.can(Permission.MANAGE_ACCOUNTS)
+					&& target.isActive()) {
+				requireAnotherAccountAdmin();
 			}
-			accountSecurity.changeAccountRole(userId, role);
+			accountSecurity.changeAccountRole(userId, role.name());
 			// The role travels in the access token, so the new one only applies once a new token is issued.
 			accountSecurity.revokeAllSessions(userId);
 			Map<String, Object> metadata = about(target);
@@ -138,8 +154,8 @@ class UserAdminService {
 		User target = authorize(actor, userId, currentPassword, "You can't change your own account status.");
 		UserStatus previous = target.getStatus();
 		if (previous != status) {
-			if (status == UserStatus.DEACTIVATED && target.getRole() == Role.IT_MANAGER) {
-				requireAnotherItManager();
+			if (status == UserStatus.DEACTIVATED && canManageAccounts(target)) {
+				requireAnotherAccountAdmin();
 			}
 			accountSecurity.changeAccountStatus(userId, status);
 			if (status == UserStatus.DEACTIVATED) {
@@ -177,11 +193,11 @@ class UserAdminService {
 					"%s owns %d %s, so the account can't be deleted. Deactivate it instead.".formatted(target.getName(),
 							owned, owned == 1 ? "project" : "projects"));
 		}
-		if (target.getRole() == Role.IT_MANAGER && target.isActive()) {
-			requireAnotherItManager();
+		if (canManageAccounts(target) && target.isActive()) {
+			requireAnotherAccountAdmin();
 		}
 		Map<String, Object> metadata = about(target);
-		metadata.put("role", target.getRole().name());
+		metadata.put("role", target.getRole());
 		String name = target.getName();
 		// Signed out and treated as inactive first: no notifications are created for, or pushed to, a person
 		// whose account is about to disappear.
@@ -208,9 +224,18 @@ class UserAdminService {
 		}
 	}
 
-	private void requireAnotherItManager() {
-		if (users.lockActiveItManagers().size() <= 1) {
-			throw new ConflictException("LAST_IT_MANAGER", "TaskFlow needs at least one active IT Manager.");
+	private boolean canManageAccounts(User user) {
+		return roles.byName(user.getRole()).can(Permission.MANAGE_ACCOUNTS);
+	}
+
+	/**
+	 * Keeps at least one active account able to administer accounts, whatever the roles are called, so that
+	 * no change here can lock everybody out of account administration.
+	 */
+	private void requireAnotherAccountAdmin() {
+		if (users.lockActiveAccountAdmins().size() <= 1) {
+			throw new ConflictException("LAST_ACCOUNT_ADMIN",
+					"TaskFlow needs at least one active account that can manage accounts.");
 		}
 	}
 
