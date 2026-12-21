@@ -61,7 +61,7 @@ public class TokenAuthentication {
 		if (!users.isSessionCurrent(user, jwt.getIssuedAt())) {
 			throw sessionExpired();
 		}
-		return user.toAuthUser();
+		return user.toAuthUser(roles);
 	}
 
 	private static UnauthorizedException sessionExpired() {

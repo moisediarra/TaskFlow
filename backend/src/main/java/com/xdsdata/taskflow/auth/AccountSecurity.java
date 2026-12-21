@@ -5,7 +5,6 @@ import java.util.UUID;
 import com.xdsdata.taskflow.auth.internal.KeycloakAccounts;
 import com.xdsdata.taskflow.auth.internal.PasswordConfirmations;
 import com.xdsdata.taskflow.auth.internal.PasswordPolicy;
-import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.common.error.BadRequestException;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
@@ -59,7 +58,7 @@ public class AccountSecurity {
 	 * @throws BadRequestException with {@code password} / {@code confirmPassword} field errors
 	 */
 	@Transactional
-	public User createAccount(String name, String email, String password, String confirmation, Role role,
+	public User createAccount(String name, String email, String password, String confirmation, String role,
 			String jobTitle) {
 		PasswordPolicy.validate(password, confirmation, "password", "confirmPassword");
 		String keycloakId = keycloak.createAccount(name, email, password, role);
@@ -75,7 +74,7 @@ public class AccountSecurity {
 
 	/** Changes the realm role the person's next access token will carry, and the one TaskFlow enforces. */
 	@Transactional
-	public User changeAccountRole(UUID userId, Role role) {
+	public User changeAccountRole(UUID userId, String role) {
 		User user = users.getById(userId);
 		keycloak.changeRole(user, role);
 		return users.changeRole(userId, role);

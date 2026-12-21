@@ -2,7 +2,6 @@ package com.xdsdata.taskflow.auth.internal;
 
 import java.util.Optional;
 
-import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.common.error.ConflictException;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
@@ -36,7 +35,7 @@ public class KeycloakAccounts {
 	 * that profile rolls back, the account is removed again, so a failed attempt does not leave the email
 	 * address taken by an account nobody can reach.
 	 */
-	public String createAccount(String name, String email, String password, Role role) {
+	public String createAccount(String name, String email, String password, String role) {
 		String keycloakId = admin.createUser(name, email, password, role);
 		onRollback(() -> {
 			log.warn("Removing the Keycloak account {} again: creating its TaskFlow profile failed", keycloakId);
@@ -49,7 +48,7 @@ public class KeycloakAccounts {
 		admin.updateUser(keycloakIdOf(user), name, email);
 	}
 
-	public void changeRole(User user, Role role) {
+	public void changeRole(User user, String role) {
 		admin.assignRealmRole(keycloakIdOf(user), role, user.getRole());
 	}
 
