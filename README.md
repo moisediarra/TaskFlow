@@ -102,6 +102,9 @@ The backend reads environment variables, or `backend/.env` when you run it local
 | `KEYCLOAK_WEB_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_CONFIRM_CLIENT_ID` | `taskflow-web`, `taskflow-admin`, `taskflow-confirm` | The realm's three clients: the app, account administration, password confirmation. |
 | `KEYCLOAK_ADMIN_CLIENT_SECRET`, `KEYCLOAK_CONFIRM_CLIENT_SECRET` | required | Secrets of the two confidential clients. |
 | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | `admin`, required | First account of the Keycloak admin console itself (Compose). Not a TaskFlow account. |
+| `SMTP_HOST`, `SMTP_PORT` | empty, `587` | Mail server Keycloak sends from (Compose). Empty host means no mail, so "Forgot password?" fails when it sends. |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | empty | Mailbox to authenticate as, and the address the mail comes from. Most providers require the two to match. |
+| `SMTP_STARTTLS`, `SMTP_SSL` | `true`, `false` | STARTTLS suits port 587; for implicit TLS on port 465, swap them. |
 | `APP_PUBLIC_URL` | `http://localhost:8090` | Public URL (Compose). It becomes `APP_FRONTEND_URL`, `APP_ALLOWED_ORIGINS` and the Keycloak issuer. |
 | `APP_FRONTEND_URL` | `http://localhost:5173` | Base URL of the app. |
 | `APP_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated origins allowed for CORS and WebSocket. |
