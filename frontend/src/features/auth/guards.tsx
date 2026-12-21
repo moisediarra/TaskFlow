@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { FullPageLoader } from '@/components/common/FullPageLoader'
 import { ForbiddenPage } from '@/pages/ForbiddenPage'
+import { canUseManagement } from './auth-context'
 import { SignInUnavailablePage } from './SignInUnavailablePage'
 import { useAuth } from './use-auth'
 
@@ -23,9 +24,9 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/** IT Management pages (the backend enforces the same rule). */
-export function RequireItManager() {
+/** IT Management pages. The backend checks the same permissions on every request (claude.md §32). */
+export function RequireManagement() {
   const { user } = useAuth()
-  if (user?.role !== 'IT_MANAGER') return <ForbiddenPage />
+  if (!canUseManagement(user)) return <ForbiddenPage />
   return <Outlet />
 }

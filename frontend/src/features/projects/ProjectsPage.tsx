@@ -17,7 +17,7 @@ export function ProjectsPage() {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const projects = useQuery({ queryKey: queryKeys.projects, queryFn: projectsApi.list })
-  const canCreate = user.role === 'PROJECT_OWNER' || user.role === 'IT_MANAGER'
+  const canCreate = can(user, 'CREATE_PROJECTS')
 
   return (
     <div>

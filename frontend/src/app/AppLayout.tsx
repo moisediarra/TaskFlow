@@ -13,12 +13,12 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Logo } from '@/components/common/Logo'
 import { UserAvatar } from '@/components/common/UserAvatar'
-import { homePath } from '@/features/auth/auth-context'
+import { canUseManagement, homePath } from '@/features/auth/auth-context'
 import { useAuth, useCurrentUser } from '@/features/auth/use-auth'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useNotificationStream } from '@/features/notifications/use-notification-stream'
 import { GlobalSearch } from '@/features/search/GlobalSearch'
-import { ROLE_LABEL } from '@/lib/labels'
+import { useRoles } from '@/features/auth/use-roles'
 import { cn } from '@/lib/utils'
 
 /** Signed-in shell: Dashboard · Projects · (Management) · search · 🔔 · profile menu (claude.md §5). */
@@ -27,7 +27,7 @@ export function AppLayout() {
   const { logout } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
-  const isItManager = user.role === 'IT_MANAGER'
+  const canManage = canUseManagement(user)
   useNotificationStream(true)
 
   const links = [
@@ -119,7 +119,7 @@ export function AppLayout() {
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel>
                   <p className="truncate font-medium">{user.name}</p>
-                  <p className="truncate text-xs font-normal text-muted-foreground">{ROLE_LABEL[user.role]}</p>
+                  <p className="truncate text-xs font-normal text-muted-foreground">{user.roleLabel}</p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => navigate('/profile')}>

@@ -73,9 +73,9 @@ export function DashboardPage() {
                 icon={<FolderKanban />}
                 title="No projects yet."
                 description={
-                  user.role === 'MEMBER'
-                    ? 'When a project owner adds you to a project, it will appear here.'
-                    : 'Create your first project and start organizing your tasks.'
+                  can(user, 'CREATE_PROJECTS')
+                    ? 'Create your first project and start organizing your tasks.'
+                    : 'When a project owner adds you to a project, it will appear here.'
                 }
               />
             ) : (
