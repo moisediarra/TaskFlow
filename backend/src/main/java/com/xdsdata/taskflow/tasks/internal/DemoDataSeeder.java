@@ -53,8 +53,10 @@ class DemoDataSeeder implements ApplicationRunner {
 
 	private final Clock clock;
 
+	private final Roles roles;
+
 	DemoDataSeeder(UserService users, ProjectService projects, TaskService tasks, AccountSecurity accounts,
-			TransactionTemplate transaction, AppProperties properties, Clock clock) {
+			TransactionTemplate transaction, AppProperties properties, Clock clock, Roles roles) {
 		this.users = users;
 		this.projects = projects;
 		this.tasks = tasks;
@@ -62,6 +64,7 @@ class DemoDataSeeder implements ApplicationRunner {
 		this.transaction = transaction;
 		this.properties = properties;
 		this.clock = clock;
+		this.roles = roles;
 	}
 
 	@Override
