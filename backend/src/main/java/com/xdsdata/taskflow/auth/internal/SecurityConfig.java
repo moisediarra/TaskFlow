@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.xdsdata.taskflow.common.AppProperties;
+import com.xdsdata.taskflow.common.Permission;
 import com.xdsdata.taskflow.common.web.RequestIdFilter;
 
 import org.springframework.context.annotation.Bean;
@@ -68,8 +69,10 @@ class SecurityConfig {
 				// Only served when APP_API_DOCS_ENABLED=true (local development).
 				.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
 				.permitAll()
+				// The management area needs one of its permissions; each endpoint then checks its own.
 				.requestMatchers("/api/management/**")
-				.hasRole("IT_MANAGER")
+				.hasAnyAuthority(Permission.VIEW_ALL_WORK.authority(), Permission.VIEW_ACTIVITY_LOG.authority(),
+						Permission.MANAGE_ACCOUNTS.authority())
 				.requestMatchers("/api/**")
 				.authenticated()
 				.anyRequest()
