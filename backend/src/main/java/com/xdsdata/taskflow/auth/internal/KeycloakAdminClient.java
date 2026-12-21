@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.xdsdata.taskflow.common.AppProperties;
-import com.xdsdata.taskflow.common.Role;
 import com.xdsdata.taskflow.common.error.ConflictException;
 import com.xdsdata.taskflow.common.error.ServiceUnavailableException;
 import org.slf4j.Logger;
@@ -44,7 +43,8 @@ class KeycloakAdminClient {
 	private final RestClient http;
 
 	/** Realm role ids do not change while the realm exists, so each is looked up once. */
-	private final Map<Role, String> roleIds = new ConcurrentHashMap<>();
+	/** Realm role name to its id, filled in as roles are met; see {@link #realmRoleId}. */
+	private final Map<String, String> roleIds = new ConcurrentHashMap<>();
 
 	KeycloakAdminClient(RestClient.Builder builder, KeycloakTokens tokens, AppProperties properties) {
 		this.http = builder.baseUrl(properties.keycloak().adminRealmUrl()).requestInterceptor((request, body, chain) -> {
@@ -58,7 +58,7 @@ class KeycloakAdminClient {
 	 * @return the Keycloak id of the new account
 	 * @throws ConflictException when the email already belongs to an account
 	 */
-	String createUser(String name, String email, String password, Role role) {
+	String createUser(String name, String email, String password, String role) {
 		Map<String, Object> body = Map.of("username", email, "email", email, "firstName", firstName(name), "lastName",
 				lastName(name), "enabled", true, "emailVerified", true, "credentials", List.of(credential(password)));
 		URI location = call("create the account",
@@ -140,8 +140,8 @@ class KeycloakAdminClient {
 	}
 
 	/** Moves the account from {@code previous} to {@code role}; {@code previous} may be null. */
-	void assignRealmRole(String keycloakId, Role role, Role previous) {
-		if (previous != null && previous != role) {
+	void assignRealmRole(String keycloakId, String role, String previous) {
+		if (previous != null && !previous.equals(role)) {
 			execute("change the role", http.method(HttpMethod.DELETE)
 				.uri(USERS + "/{id}/role-mappings/realm", keycloakId)
 				.contentType(MediaType.APPLICATION_JSON)
@@ -179,8 +179,8 @@ class KeycloakAdminClient {
 		return found == null || found.isEmpty() ? Optional.empty() : Optional.ofNullable(found.get(0).id());
 	}
 
-	private Map<String, Object> realmRole(Role role, String keycloakId) {
-		return Map.of("id", realmRoleId(role, keycloakId), "name", role.name());
+	private Map<String, Object> realmRole(String role, String keycloakId) {
+		return Map.of("id", realmRoleId(role, keycloakId), "name", role);
 	}
 
 	/**
@@ -188,7 +188,7 @@ class KeycloakAdminClient {
 	 * change is about — the roles it has, plus the ones it could be given — rather than from the realm's
 	 * role list, so the service account needs no permission to read the realm itself.
 	 */
-	private String realmRoleId(Role role, String keycloakId) {
+	private String realmRoleId(String role, String keycloakId) {
 		String known = roleIds.get(role);
 		if (known != null) {
 			return known;
@@ -204,8 +204,9 @@ class KeycloakAdminClient {
 		}
 		String id = roleIds.get(role);
 		if (id == null) {
-			throw new IllegalStateException(
-					"The Keycloak realm has no \"" + role.name() + "\" role; import the TaskFlow realm.");
+			throw new IllegalStateException("The Keycloak realm has no \"" + role
+					+ "\" role. Every role in app.roles needs a realm role of the same name: add it in the "
+					+ "Keycloak admin console under Realm roles, or import the TaskFlow realm.");
 		}
 		return id;
 	}
@@ -215,10 +216,10 @@ class KeycloakAdminClient {
 			return;
 		}
 		for (KeycloakRole realmRole : found) {
-			for (Role role : Role.values()) {
-				if (role.name().equals(realmRole.name()) && realmRole.id() != null) {
-					roleIds.put(role, realmRole.id());
-				}
+			// Every realm role is remembered, not only the configured ones: the catalog can gain a role at
+			// any time, and a name that is not in it is simply never asked for.
+			if (realmRole.name() != null && realmRole.id() != null) {
+				roleIds.put(realmRole.name(), realmRole.id());
 			}
 		}
 	}
