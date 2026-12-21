@@ -22,7 +22,7 @@ docker compose up -d --build
 
 Open <http://localhost:8090>. You are sent to Keycloak to sign in; use `APP_BOOTSTRAP_ADMIN_EMAIL` / `APP_BOOTSTRAP_ADMIN_PASSWORD`. That IT Manager account is created in Keycloak and in TaskFlow at the first start. New people register themselves from the sign-in page, or an IT Manager adds them under **Management → Users**.
 
-Keycloak's own admin console is at <http://localhost:8090/auth/admin> (`KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`). You only need it to change realm settings, such as adding SMTP so that "Forgot password?" can send email.
+Keycloak's own admin console is at <http://localhost:8090/auth/admin> (`KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`). You only need it to change realm settings of a realm that already exists, since the realm file is imported just once.
 
 To get a populated app on the first start, set `APP_SEED_DEMO=true` and choose an `APP_SEED_DEMO_PASSWORD` (at least 8 characters) before the first `up`. Demo data is only created when the database has no projects yet. It contains the people from the spec (John Doe, Sarah Smith, Mohammed Ali, David Martin and Emma Wilson, all `firstname.lastname@taskflow.local`), three projects, and tasks in every column, some of them overdue.
 
