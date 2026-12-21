@@ -124,8 +124,8 @@ class AdminBootstrapTests {
 	@Test
 	void refusesABootstrapRoleThatCannotManageAccounts() {
 		when(properties.bootstrap()).thenReturn(new AppProperties.Bootstrap(EMAIL, "Long-enough-1", null, Roles.MEMBER));
-		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
 
+		// The role is checked before anything is read or written, so nothing else is stubbed here.
 		assertThatThrownBy(() -> bootstrap().run(null)).isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("MANAGE_ACCOUNTS");
 	}
