@@ -72,6 +72,48 @@ public class KeycloakTestAdmin {
 		return token(form);
 	}
 
+	/**
+	 * Adds a realm role, the way an operator does in the Keycloak console when the configuration gains a
+	 * role. It needs the realm administrator, not TaskFlow's service account, which may only manage users.
+	 */
+	public void createRealmRole(String name, String description) {
+		try {
+			http.post()
+				.uri(keycloak.adminRealmUrl() + "/roles")
+				.header("Authorization", "Bearer " + realmAdminToken())
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("name", name, "description", description))
+				.retrieve()
+				.toBodilessEntity();
+		}
+		catch (RestClientResponseException ex) {
+			if (ex.getStatusCode().value() != 409) {
+				throw ex;
+			}
+		}
+	}
+
+	/** The container's bootstrap administrator, which may change the realm itself. */
+	private String realmAdminToken() {
+		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("grant_type", "password");
+		form.add("client_id", "admin-cli");
+		form.add("username", "admin");
+		form.add("password", "admin");
+		String masterTokenUri = keycloak.tokenUri().replace("/realms/" + keycloak.realm() + "/", "/realms/master/");
+		TokenResponse response = http.post()
+			.uri(masterTokenUri)
+			.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+			.accept(MediaType.APPLICATION_JSON)
+			.body(form)
+			.retrieve()
+			.body(TokenResponse.class);
+		if (response == null || response.access_token() == null) {
+			throw new IllegalStateException("Keycloak returned no administrator token");
+		}
+		return response.access_token();
+	}
+
 	private String serviceAccountToken() {
 		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
 		form.add("grant_type", "client_credentials");
