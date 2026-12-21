@@ -71,9 +71,8 @@ class UserAdminService {
 	private Role require(String name) {
 		return roles.find(name)
 			.orElseThrow(() -> new BadRequestException("UNKNOWN_ROLE",
-					"\"" + name + "\" is not a role here. Choose one of: "
-							+ roles.all().stream().map(Role::label).toList() + ".",
-					"role"));
+					"\"" + name + "\" is not a role here.",
+					Map.of("role", "Choose one of: " + roles.all().stream().map(Role::label).toList() + ".")));
 	}
 
 	@Transactional
