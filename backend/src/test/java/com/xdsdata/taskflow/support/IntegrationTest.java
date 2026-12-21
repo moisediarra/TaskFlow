@@ -77,7 +77,7 @@ public abstract class IntegrationTest {
 	}
 
 	/** Creates an account with a given global role the way an IT Manager does, and signs in. */
-	protected Session createUser(String name, Role role) throws Exception {
+	protected Session createUser(String name, String role) throws Exception {
 		String email = uniqueEmail(name);
 		accounts.createAccount(name, email, PASSWORD, PASSWORD, role, null);
 		return login(email, PASSWORD);
