@@ -15,7 +15,7 @@ import { FormError, FormField } from '@/components/common/FormField'
 import { emailField, newPasswordField } from '@/features/auth/schemas'
 import { applyFieldErrors, errorMessage } from '@/lib/errors'
 import { submitOnEnter } from '@/lib/forms'
-import { ROLES, ROLE_HINT, ROLE_LABEL } from '@/lib/labels'
+import { useRoles } from '@/features/auth/use-roles'
 import { queryKeys } from '@/lib/query-keys'
 
 // Mirrors the backend limits; the starting password follows the same rules as a self-chosen one.
@@ -23,7 +23,8 @@ const baseSchema = z.object({
   name: z.string().trim().min(1, 'Full name is required.').max(100, 'Full name must be at most 100 characters.'),
   email: emailField,
   jobTitle: z.string().trim().max(100, 'Job title must be at most 100 characters.'),
-  role: z.enum(['IT_MANAGER', 'PROJECT_OWNER', 'MEMBER']),
+  // Roles are configured per installation, so the form accepts any name and the backend rejects the rest.
+  role: z.string().min(1, 'Role is required.'),
   password: z.string(),
   confirmPassword: z.string(),
   currentPassword: z.string().min(1, 'Enter your password to confirm.'),
@@ -95,7 +96,7 @@ function UserForm({ user, onClose, onSaved }: { user?: UserRow; onClose: () => v
       name: user?.name ?? '',
       email: user?.email ?? '',
       jobTitle: user?.jobTitle ?? '',
-      role: user?.role ?? 'MEMBER',
+      role: user?.role ?? leastPrivileged,
       password: '',
       confirmPassword: '',
       currentPassword: '',
@@ -159,7 +160,7 @@ function UserForm({ user, onClose, onSaved }: { user?: UserRow; onClose: () => v
             <Input id={id('job-title')} autoComplete="off" aria-invalid={!!errors.jobTitle} {...register('jobTitle')} />
           </FormField>
           {creating ? (
-            <FormField label="Role" htmlFor={id('role')} error={errors.role?.message} hint={ROLE_HINT[role]}>
+            <FormField label="Role" htmlFor={id('role')} error={errors.role?.message} hint={roleHint(role)}>
               <Controller
                 control={control}
                 name="role"
@@ -169,9 +170,9 @@ function UserForm({ user, onClose, onSaved }: { user?: UserRow; onClose: () => v
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {ROLES.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {ROLE_LABEL[value]}
+                      {roles.map((option) => (
+                        <SelectItem key={option.name} value={option.name}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
