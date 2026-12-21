@@ -44,7 +44,7 @@ class SearchService {
 
 	SearchResults search(AuthUser user, String rawQuery) {
 		String query = SearchText.normalize(rawQuery);
-		boolean global = user.isItManager();
+		boolean global = user.canSeeAllWork();
 		if (query.length() < MIN_QUERY_LENGTH) {
 			return new SearchResults(query, List.of(), global ? List.of() : null, global ? List.of() : null,
 					global ? List.of() : null);

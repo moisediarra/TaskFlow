@@ -38,7 +38,7 @@ class TaskAccess {
 		Project project = task.getProject();
 		boolean owner = projectAccess.isOwner(user, project);
 		boolean member = owner || projectAccess.isMember(project.getId(), user.id());
-		if (!member && !user.isItManager()) {
+		if (!member && !user.canSeeAllWork()) {
 			throw new ForbiddenException("You don't have access to this project.");
 		}
 		return new TaskContext(task, project, owner, member);

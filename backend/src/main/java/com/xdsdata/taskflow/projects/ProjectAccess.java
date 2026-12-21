@@ -49,7 +49,7 @@ public class ProjectAccess {
 	}
 
 	public boolean canRead(AuthUser user, Project project) {
-		return user.isItManager() || isMember(project.getId(), user.id());
+		return user.canSeeAllWork() || isMember(project.getId(), user.id());
 	}
 
 	public boolean isOwner(AuthUser user, Project project) {
