@@ -13,7 +13,6 @@ import { UserAvatar } from '@/components/common/UserAvatar'
 import { useAuth, useCurrentUser } from '@/features/auth/use-auth'
 import { applyFieldErrors, errorMessage } from '@/lib/errors'
 import { formatLongDay } from '@/lib/format'
-import { ROLE_LABEL } from '@/lib/labels'
 
 const profileSchema = z.object({
   name: z.string().trim().min(1, 'Full name is required.').max(100, 'Full name must be at most 100 characters.'),
@@ -35,7 +34,7 @@ export function ProfilePage() {
           <p className="truncate font-semibold">{user.name}</p>
           <p className="truncate text-sm text-muted-foreground">{user.email}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {ROLE_LABEL[user.role]} · Member since {formatLongDay(user.createdAt)}
+            {user.roleLabel} · Member since {formatLongDay(user.createdAt)}
           </p>
         </div>
       </section>

@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { Pagination } from '@/components/common/Pagination'
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/common/states'
 import { UserAvatar } from '@/components/common/UserAvatar'
-import { ROLES, ROLE_LABEL } from '@/lib/labels'
+import { useRoles } from '@/features/auth/use-roles'
 import { queryKeys } from '@/lib/query-keys'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { AccountStatusBadge } from './AccountStatusBadge'
@@ -66,7 +66,7 @@ export function UsersPage() {
           id="user-role"
           label="Role"
           value={role}
-          options={ROLES.map((value) => ({ value, label: ROLE_LABEL[value] }))}
+          options={roles.map((option) => ({ value: option.name, label: option.label }))}
           anyLabel="All roles"
           onChange={(value) => {
             setRole(value as Role | undefined)
@@ -125,7 +125,7 @@ export function UsersPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{user.email}</TableCell>
-                    <TableCell>{ROLE_LABEL[user.role]}</TableCell>
+                    <TableCell>{roleLabel(user.role)}</TableCell>
                     <TableCell>
                       <AccountStatusBadge status={user.status} />
                     </TableCell>
