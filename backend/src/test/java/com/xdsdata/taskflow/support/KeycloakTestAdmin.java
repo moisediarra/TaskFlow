@@ -93,6 +93,27 @@ public class KeycloakTestAdmin {
 		}
 	}
 
+	/** Grants an existing account a realm role, including one TaskFlow has no entry for. */
+	public void grantRealmRole(String keycloakId, String name) {
+		String token = realmAdminToken();
+		Map<?, ?> role = http.get()
+			.uri(keycloak.adminRealmUrl() + "/roles/{name}", name)
+			.header("Authorization", "Bearer " + token)
+			.accept(MediaType.APPLICATION_JSON)
+			.retrieve()
+			.body(Map.class);
+		if (role == null || role.get("id") == null) {
+			throw new IllegalStateException("The realm has no role " + name);
+		}
+		http.post()
+			.uri(keycloak.adminRealmUrl() + "/users/{id}/role-mappings/realm", keycloakId)
+			.header("Authorization", "Bearer " + token)
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(List.of(Map.of("id", role.get("id"), "name", name)))
+			.retrieve()
+			.toBodilessEntity();
+	}
+
 	/** The container's bootstrap administrator, which may change the realm itself. */
 	private String realmAdminToken() {
 		MultiValueMap<String, String> form = new LinkedMultiValueMap<>();

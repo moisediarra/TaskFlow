@@ -72,8 +72,10 @@ class ConfiguredRoleIntegrationTests extends IntegrationTest {
 	@Test
 	void aRealmRoleThatIsNotConfiguredIsIgnored() throws Exception {
 		keycloak.createRealmRole("WAREHOUSE_STAFF", "Belongs to another application in this realm.");
-		Session outsider = register("Wanda Warehouse");
-		keycloak.grantRealmRole(outsider.userId(), "WAREHOUSE_STAFF");
+		String email = uniqueEmail("Wanda Warehouse");
+		String keycloakId = keycloak.createSelfRegisteredAccount("Wanda Warehouse", email, PASSWORD);
+		keycloak.grantRealmRole(keycloakId, "WAREHOUSE_STAFF");
+		Session outsider = login(email, PASSWORD);
 
 		mvc.perform(getAs(outsider, "/api/auth/me"))
 			.andExpect(status().isOk())
