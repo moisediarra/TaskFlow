@@ -3,7 +3,7 @@ package com.xdsdata.taskflow;
 import java.util.List;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
@@ -87,7 +87,7 @@ class PermissionTests extends IntegrationTest {
 	@Test
 	void itManagersCanSeeEverythingButChangeNothingOutsideTheirProjects() throws Exception {
 		Session owner = register("Watched Owner");
-		Session itManager = createUser("Viewer IT", Role.IT_MANAGER);
+		Session itManager = createUser("Viewer IT", Roles.IT_MANAGER);
 		UUID projectId = createProject(owner, "Monitored");
 		UUID taskId = createTask(owner, projectId, body("title", "Visible task"));
 
@@ -107,7 +107,7 @@ class PermissionTests extends IntegrationTest {
 
 	@Test
 	void globalMembersCannotCreateProjects() throws Exception {
-		Session member = createUser("Plain Member", Role.MEMBER);
+		Session member = createUser("Plain Member", Roles.MEMBER);
 		mvc.perform(postAs(member, "/api/projects", body("name", "Not allowed"))).andExpect(status().isForbidden());
 	}
 
@@ -176,7 +176,7 @@ class PermissionTests extends IntegrationTest {
 	@Test
 	void deletingAProjectKeepsItsHistory() throws Exception {
 		Session owner = register("Cleanup Owner");
-		Session itManager = createUser("Audit IT", Role.IT_MANAGER);
+		Session itManager = createUser("Audit IT", Roles.IT_MANAGER);
 		UUID projectId = createProject(owner, "Short lived");
 		createTask(owner, projectId, body("title", "Soon gone"));
 		mvc.perform(deleteAs(owner, "/api/projects/{id}", projectId)).andExpect(status().isNoContent());

@@ -3,7 +3,7 @@ package com.xdsdata.taskflow.search;
 import java.util.List;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +39,7 @@ class SearchIntegrationTests extends IntegrationTest {
 	void itManagersSearchUsersProjectsTasksAndActivity() throws Exception {
 		String marker = "qx" + UUID.randomUUID().toString().substring(0, 6);
 		Session owner = register("Owner " + marker);
-		Session itManager = createUser("Global Searcher", Role.IT_MANAGER);
+		Session itManager = createUser("Global Searcher", Roles.IT_MANAGER);
 		UUID projectId = createProject(owner, "Project " + marker);
 		createTask(owner, projectId, body("title", "Task " + marker));
 

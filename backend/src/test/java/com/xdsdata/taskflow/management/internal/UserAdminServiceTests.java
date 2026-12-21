@@ -6,7 +6,7 @@ import java.util.UUID;
 import com.xdsdata.taskflow.activity.ActivityService;
 import com.xdsdata.taskflow.auth.AccountSecurity;
 import com.xdsdata.taskflow.common.AuthUser;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.common.error.ConflictException;
 import com.xdsdata.taskflow.projects.ProjectService;
 import com.xdsdata.taskflow.users.User;
@@ -47,14 +47,14 @@ class UserAdminServiceTests {
 	@InjectMocks
 	private UserAdminService userAdmin;
 
-	private final AuthUser actor = new AuthUser(UUID.randomUUID(), "Admin", "admin@test.local", Role.IT_MANAGER);
+	private final AuthUser actor = new AuthUser(UUID.randomUUID(), "Admin", "admin@test.local", Roles.IT_MANAGER);
 
 	@Test
 	void theLastActiveItManagerCannotBeDemoted() {
 		User last = itManager();
 		when(users.getById(last.getId())).thenReturn(last);
 		when(users.lockActiveItManagers()).thenReturn(List.of(last));
-		assertThatThrownBy(() -> userAdmin.changeRole(actor, last.getId(), Role.MEMBER, "password"))
+		assertThatThrownBy(() -> userAdmin.changeRole(actor, last.getId(), Roles.MEMBER, "password"))
 			.isInstanceOf(ConflictException.class)
 			.hasMessageContaining("at least one active IT Manager");
 		verify(users, never()).changeRole(any(), any());
@@ -99,7 +99,7 @@ class UserAdminServiceTests {
 	private static User itManager() {
 		User user = mock(User.class);
 		when(user.getId()).thenReturn(UUID.randomUUID());
-		when(user.getRole()).thenReturn(Role.IT_MANAGER);
+		when(user.getRole()).thenReturn(Roles.IT_MANAGER);
 		org.mockito.Mockito.lenient().when(user.isActive()).thenReturn(true);
 		org.mockito.Mockito.lenient().when(user.getStatus()).thenReturn(UserStatus.ACTIVE);
 		return user;

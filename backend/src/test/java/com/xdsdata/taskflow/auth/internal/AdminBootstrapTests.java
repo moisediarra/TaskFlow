@@ -3,7 +3,7 @@ package com.xdsdata.taskflow.auth.internal;
 import java.util.Optional;
 
 import com.xdsdata.taskflow.common.AppProperties;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
 import org.junit.jupiter.api.Test;
@@ -49,11 +49,11 @@ class AdminBootstrapTests {
 		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
 		when(users.anyItManagerExists()).thenReturn(false);
 		when(keycloak.findIdByEmail(EMAIL)).thenReturn(Optional.empty());
-		when(accounts.createAccount("IT Manager", EMAIL, "Long-enough-1", Role.IT_MANAGER)).thenReturn(KEYCLOAK_ID);
+		when(accounts.createAccount("IT Manager", EMAIL, "Long-enough-1", Roles.IT_MANAGER)).thenReturn(KEYCLOAK_ID);
 
 		bootstrap().run(null);
 
-		verify(users).create(KEYCLOAK_ID, "IT Manager", EMAIL, Role.IT_MANAGER, "IT Manager");
+		verify(users).create(KEYCLOAK_ID, "IT Manager", EMAIL, Roles.IT_MANAGER, "IT Manager");
 	}
 
 	/** A Keycloak account that is already there keeps its password; only the profile is missing. */
@@ -66,8 +66,8 @@ class AdminBootstrapTests {
 
 		bootstrap().run(null);
 
-		verify(keycloak).assignRealmRole(KEYCLOAK_ID, Role.IT_MANAGER, null);
-		verify(users).create(KEYCLOAK_ID, "IT Manager", EMAIL, Role.IT_MANAGER, "IT Manager");
+		verify(keycloak).assignRealmRole(KEYCLOAK_ID, Roles.IT_MANAGER, null);
+		verify(users).create(KEYCLOAK_ID, "IT Manager", EMAIL, Roles.IT_MANAGER, "IT Manager");
 		verify(accounts, never()).createAccount(any(), any(), any(), any());
 	}
 

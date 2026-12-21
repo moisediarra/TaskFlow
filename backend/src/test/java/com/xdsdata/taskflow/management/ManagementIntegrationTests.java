@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +27,7 @@ class ManagementIntegrationTests extends IntegrationTest {
 	void overviewAnswersWhoIsDoingWhatAndWhatIsOverdue() throws Exception {
 		Session owner = register("Overview Owner");
 		Session member = register("Overview Member");
-		Session itManager = createUser("Overview IT", Role.IT_MANAGER);
+		Session itManager = createUser("Overview IT", Roles.IT_MANAGER);
 		UUID projectId = createProject(owner, "Overview");
 		addMember(owner, projectId, member);
 		UUID inProgress = createTask(owner, projectId,
@@ -60,7 +60,7 @@ class ManagementIntegrationTests extends IntegrationTest {
 		Session owner = register("Load Owner");
 		Session busy = register("Busy Bee");
 		Session idle = register("Idle Member");
-		Session itManager = createUser("Load IT", Role.IT_MANAGER);
+		Session itManager = createUser("Load IT", Roles.IT_MANAGER);
 		UUID projectId = createProject(owner, "Load");
 		addMember(owner, projectId, busy);
 		addMember(owner, projectId, idle);
@@ -77,7 +77,7 @@ class ManagementIntegrationTests extends IntegrationTest {
 
 	@Test
 	void roleChangesNeedThePasswordAndAreAudited() throws Exception {
-		Session itManager = createUser("Role Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Role Admin", Roles.IT_MANAGER);
 		Session target = register("Promoted Person");
 
 		mvc.perform(patchAs(itManager, "/api/management/users/{id}/role", body("role", "MEMBER", "currentPassword", "wrong"),
@@ -106,7 +106,7 @@ class ManagementIntegrationTests extends IntegrationTest {
 	@Test
 	void usersPageSearchesFiltersAndShowsDetails() throws Exception {
 		String marker = "usr" + UUID.randomUUID().toString().substring(0, 6);
-		Session itManager = createUser("Directory IT", Role.IT_MANAGER);
+		Session itManager = createUser("Directory IT", Roles.IT_MANAGER);
 		Session owner = register("Owner " + marker);
 		UUID projectId = createProject(owner, "Directory");
 		createTask(owner, projectId, body("title", "Own work", "status", "TODO", "assigneeId", owner.userId()));

@@ -3,7 +3,7 @@ package com.xdsdata.taskflow;
 import java.util.List;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +25,7 @@ class DefinitionOfDoneTests extends IntegrationTest {
 		// User registers and logs in; an intervenant does the same; an IT Manager exists.
 		Session owner = register("Olivia Owner");
 		Session intervenant = register("Ian Intervenant");
-		Session itManager = createUser("Irene IT", Role.IT_MANAGER);
+		Session itManager = createUser("Irene IT", Roles.IT_MANAGER);
 
 		// User creates a project and adds a member.
 		UUID projectId = createProject(owner, "Definition of Done " + UUID.randomUUID().toString().substring(0, 6));

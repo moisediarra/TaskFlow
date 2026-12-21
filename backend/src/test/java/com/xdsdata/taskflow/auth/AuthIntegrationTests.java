@@ -1,6 +1,6 @@
 package com.xdsdata.taskflow.auth;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import com.xdsdata.taskflow.users.User;
 import org.junit.jupiter.api.Test;
@@ -47,8 +47,8 @@ class AuthIntegrationTests extends IntegrationTest {
 
 	@Test
 	void theRealmRoleDecidesWhatTheAccountCanReach() throws Exception {
-		Session itManager = createUser("Ida Manager", Role.IT_MANAGER);
-		Session member = createUser("Mark Member", Role.MEMBER);
+		Session itManager = createUser("Ida Manager", Roles.IT_MANAGER);
+		Session member = createUser("Mark Member", Roles.MEMBER);
 
 		mvc.perform(getAs(itManager, "/api/auth/me")).andExpect(jsonPath("$.role").value("IT_MANAGER"));
 		mvc.perform(getAs(itManager, "/api/management/overview")).andExpect(status().isOk());
@@ -61,7 +61,7 @@ class AuthIntegrationTests extends IntegrationTest {
 	@Test
 	void anExistingProfileIsClaimedByItsKeycloakAccount() throws Exception {
 		String email = uniqueEmail("Olivia Older");
-		User existing = users.create(null, "Olivia Older", email, Role.MEMBER, "Analyst");
+		User existing = users.create(null, "Olivia Older", email, Roles.MEMBER, "Analyst");
 		keycloak.createSelfRegisteredAccount("Olivia Older", email, PASSWORD);
 
 		Session session = login(email, PASSWORD);
@@ -71,7 +71,7 @@ class AuthIntegrationTests extends IntegrationTest {
 		assertThat(claimed.getKeycloakId()).isNotBlank();
 		assertThat(claimed.getJobTitle()).isEqualTo("Analyst");
 		// Keycloak decides the role, and it grants none here, so the default takes over from MEMBER.
-		assertThat(claimed.getRole()).isEqualTo(Role.PROJECT_OWNER);
+		assertThat(claimed.getRole()).isEqualTo(Roles.PROJECT_OWNER);
 	}
 
 	@Test
@@ -85,7 +85,7 @@ class AuthIntegrationTests extends IntegrationTest {
 
 	@Test
 	void deactivatedAccountsAreBlockedImmediately() throws Exception {
-		Session itManager = createUser("Admin Deactivator", Role.IT_MANAGER);
+		Session itManager = createUser("Admin Deactivator", Roles.IT_MANAGER);
 		Session member = register("Leaving Member");
 		mvc.perform(getAs(member, "/api/auth/me")).andExpect(status().isOk());
 
@@ -109,8 +109,8 @@ class AuthIntegrationTests extends IntegrationTest {
 	/** The role travels in the token, so changing it has to end the sessions carrying the old one. */
 	@Test
 	void changingSomeonesRoleEndsTheirSessions() throws Exception {
-		Session itManager = createUser("Admin Promoter", Role.IT_MANAGER);
-		Session member = createUser("Rising Member", Role.MEMBER);
+		Session itManager = createUser("Admin Promoter", Roles.IT_MANAGER);
+		Session member = createUser("Rising Member", Roles.MEMBER);
 
 		mvc.perform(patchAs(itManager, "/api/management/users/{id}/role",
 				body("role", "PROJECT_OWNER", "currentPassword", PASSWORD), member.userId()))

@@ -3,7 +3,7 @@ package com.xdsdata.taskflow.management;
 import java.util.Map;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +25,7 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	@Test
 	void itManagerCreatesAnAccountThatCanSignIn() throws Exception {
-		Session itManager = createUser("Account Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Account Admin", Roles.IT_MANAGER);
 		String name = "New Hire " + UUID.randomUUID().toString().substring(0, 6);
 		String email = uniqueEmail("new hire");
 
@@ -54,7 +54,7 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	@Test
 	void itManagerCorrectsDetailsIncludingTheSignInEmail() throws Exception {
-		Session itManager = createUser("Details Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Details Admin", Roles.IT_MANAGER);
 		Session target = register("Typo Nmae");
 		Session other = register("Someone Else");
 		String newEmail = uniqueEmail("typo name");
@@ -84,7 +84,7 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	@Test
 	void passwordResetReplacesThePasswordAndEndsSessions() throws Exception {
-		Session itManager = createUser("Reset Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Reset Admin", Roles.IT_MANAGER);
 		Session target = register("Forgetful Person");
 
 		mvc.perform(postAs(itManager, "/api/management/users/{id}/password",
@@ -110,7 +110,7 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	@Test
 	void deletingAnAccountKeepsTheWorkAndTheHistory() throws Exception {
-		Session itManager = createUser("Delete Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Delete Admin", Roles.IT_MANAGER);
 		Session owner = register("Keeper Owner");
 		String leaverName = "Leaving Member " + UUID.randomUUID().toString().substring(0, 6);
 		Session leaver = register(leaverName);
@@ -156,7 +156,7 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	@Test
 	void deletingSomeoneInSeveralProjectsUnassignsAndLogsEachOne() throws Exception {
-		Session itManager = createUser("Cleanup Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Cleanup Admin", Roles.IT_MANAGER);
 		Session firstOwner = register("First Owner");
 		Session secondOwner = register("Second Owner");
 		String name = "Busy Leaver " + UUID.randomUUID().toString().substring(0, 6);
@@ -184,8 +184,8 @@ class UserAdministrationIntegrationTests extends IntegrationTest {
 
 	@Test
 	void anotherItManagerCanBeDeletedWhileOneRemains() throws Exception {
-		Session itManager = createUser("Remaining Admin", Role.IT_MANAGER);
-		Session other = createUser("Departing Admin", Role.IT_MANAGER);
+		Session itManager = createUser("Remaining Admin", Roles.IT_MANAGER);
+		Session other = createUser("Departing Admin", Roles.IT_MANAGER);
 
 		mvc.perform(deleteUser(itManager, other.userId(), PASSWORD)).andExpect(status().isNoContent());
 		mvc.perform(getAs(other, "/api/management/overview")).andExpect(status().isUnauthorized());

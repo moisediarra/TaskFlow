@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.xdsdata.taskflow.common.AuthUser;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.notifications.NotificationType;
 import com.xdsdata.taskflow.tasks.TaskEvents.TaskAssigneeChanged;
 import com.xdsdata.taskflow.tasks.TaskEvents.TaskMoved;
@@ -42,9 +42,9 @@ class NotificationRulesTests {
 
 	private static final UUID ASSIGNEE = UUID.randomUUID();
 
-	private static final AuthUser OWNER_ACTOR = new AuthUser(OWNER, "Olivia", "olivia@test.local", Role.PROJECT_OWNER);
+	private static final AuthUser OWNER_ACTOR = new AuthUser(OWNER, "Olivia", "olivia@test.local", Roles.PROJECT_OWNER);
 
-	private static final AuthUser ASSIGNEE_ACTOR = new AuthUser(ASSIGNEE, "Ian", "ian@test.local", Role.MEMBER);
+	private static final AuthUser ASSIGNEE_ACTOR = new AuthUser(ASSIGNEE, "Ian", "ian@test.local", Roles.MEMBER);
 
 	@Mock
 	private NotificationService notifications;

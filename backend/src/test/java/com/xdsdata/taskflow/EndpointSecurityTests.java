@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +52,7 @@ class EndpointSecurityTests extends IntegrationTest {
 	@Test
 	void managementEndpointsAreForItManagersOnly() throws Exception {
 		Session owner = register("Curious Owner");
-		Session member = createUser("Curious Member", Role.MEMBER);
+		Session member = createUser("Curious Member", Roles.MEMBER);
 		List<String> leaking = new ArrayList<>();
 		for (Endpoint endpoint : apiEndpoints()) {
 			if (!endpoint.path().startsWith("/api/management")) {

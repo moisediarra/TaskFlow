@@ -9,7 +9,7 @@ import java.util.UUID;
 import com.jayway.jsonpath.JsonPath;
 import com.xdsdata.taskflow.TestcontainersConfiguration;
 import com.xdsdata.taskflow.auth.AccountSecurity;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.users.UserService;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.ObjectMapper;
