@@ -8,6 +8,7 @@ import java.util.Optional;
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.Emails;
 import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.common.error.ConflictException;
 import com.xdsdata.taskflow.common.error.UnauthorizedException;
 import com.xdsdata.taskflow.users.User;
@@ -47,12 +48,12 @@ class KeycloakIdentities {
 
 	private final KeycloakAdminClient keycloak;
 
-	private final Role defaultRole;
+	private final Roles roles;
 
-	KeycloakIdentities(UserService users, KeycloakAdminClient keycloak, AppProperties properties) {
+	KeycloakIdentities(UserService users, KeycloakAdminClient keycloak, Roles roles) {
 		this.users = users;
 		this.keycloak = keycloak;
-		this.defaultRole = properties.defaultRole();
+		this.roles = roles;
 	}
 
 	/**
@@ -67,7 +68,7 @@ class KeycloakIdentities {
 		}
 		String email = Emails.normalize(require(jwt.getClaimAsString("email"), subject,
 				"The account has no email address. Ask your IT Manager to add one."));
-		Role role = roleOf(jwt);
+		String role = roleOf(jwt);
 
 		Optional<User> linked = users.findByKeycloakId(subject);
 		if (linked.isPresent()) {
@@ -81,7 +82,7 @@ class KeycloakIdentities {
 	}
 
 	/** Keycloak's copy wins for the two fields it owns; nothing is written while they already agree. */
-	private User synchronize(User user, String email, Role role) {
+	private User synchronize(User user, String email, String role) {
 		if (!user.getEmail().equals(email)) {
 			try {
 				users.changeEmail(user.getId(), email);
@@ -92,13 +93,13 @@ class KeycloakIdentities {
 				throw invalid("This email address is already used by another account. Ask your IT Manager for help.");
 			}
 		}
-		if (user.getRole() != role) {
+		if (!user.getRole().equals(role)) {
 			users.changeRole(user.getId(), role);
 		}
 		return user;
 	}
 
-	private User claim(User existing, String subject, Jwt jwt, String email, Role role) {
+	private User claim(User existing, String subject, Jwt jwt, String email, String role) {
 		if (existing.getKeycloakId() != null) {
 			// Two Keycloak accounts share one email address; neither may silently take the other's work.
 			log.warn("Keycloak account {} has the same email as account {}", subject, existing.getKeycloakId());
@@ -111,7 +112,7 @@ class KeycloakIdentities {
 		return synchronize(users.linkToKeycloak(existing.getId(), subject), email, role);
 	}
 
-	private User create(String subject, String email, Role role, Jwt jwt) {
+	private User create(String subject, String email, String role, Jwt jwt) {
 		// An access token outlives the account it was issued to by up to its lifetime. Creating a profile is
 		// the one moment where that matters, so the realm is asked whether the account is still there.
 		if (!keycloak.accountExists(subject)) {
@@ -130,15 +131,13 @@ class KeycloakIdentities {
 		}
 	}
 
-	/** The most privileged TaskFlow role the realm grants; accounts given none get the configured default. */
-	private Role roleOf(Jwt jwt) {
-		Collection<String> granted = realmRoles(jwt);
-		for (Role role : List.of(Role.IT_MANAGER, Role.PROJECT_OWNER, Role.MEMBER)) {
-			if (granted.contains(role.name())) {
-				return role;
-			}
-		}
-		return defaultRole;
+	/**
+	 * The most privileged configured role the realm grants, by {@link Role#rank()}; an account granted none
+	 * of them — which is what registering through Keycloak gives — gets {@code app.default-role}. A realm
+	 * role that is not in the catalog is ignored, so roles can be used for other purposes in the same realm.
+	 */
+	private String roleOf(Jwt jwt) {
+		return roles.mostPrivileged(realmRoles(jwt)).orElseGet(roles::defaultRole).name();
 	}
 
 	private static Collection<String> realmRoles(Jwt jwt) {
