@@ -60,7 +60,8 @@ class RoleEnvironmentBindingTests {
 		unbracketed.put("APP_ROLES_TEAM_LEAD_LABEL", "Team Lead");
 		unbracketed.put("APP_ROLES_TEAM_LEAD_PERMISSIONS_0", "CREATE_PROJECTS");
 
-		assertThat(bind(unbracketed)).doesNotContainKey("team_lead");
+		// "TEAM_LEAD_LABEL" reads as team.lead.label, so no role of that name is bound at all.
+		assertThat(bind(unbracketed)).doesNotContainKeys("team_lead", "TEAM_LEAD");
 
 		Map<String, Object> bracketed = new LinkedHashMap<>();
 		bracketed.put("APP_ROLES_[TEAM_LEAD]_LABEL", "Team Lead");
@@ -68,9 +69,15 @@ class RoleEnvironmentBindingTests {
 
 		Map<String, RoleDefinition> bound = bind(bracketed);
 
-		assertThat(bound).containsKey("TEAM_LEAD");
-		assertThat(bound.get("TEAM_LEAD").label()).isEqualTo("Team Lead");
-		assertThat(bound.get("TEAM_LEAD").permissions()).containsExactly("CREATE_PROJECTS");
+		// The brackets keep the underscore inside the key. The case is lost either way, which is why the
+		// catalog upper-cases whatever it is given.
+		assertThat(bound).containsOnlyKeys("team_lead");
+		assertThat(bound.get("team_lead").label()).isEqualTo("Team Lead");
+		assertThat(bound.get("team_lead").permissions()).containsExactly("CREATE_PROJECTS");
+
+		Roles roles = new Roles(withShipped(bound), Roles.MEMBER);
+		assertThat(roles.byName("TEAM_LEAD").label()).isEqualTo("Team Lead");
+		assertThat(roles.byName("TEAM_LEAD").can(Permission.CREATE_PROJECTS)).isTrue();
 	}
 
 	private static Map<String, RoleDefinition> withShipped(Map<String, RoleDefinition> extra) {
