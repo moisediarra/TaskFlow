@@ -133,36 +133,37 @@ class AdminBootstrap implements ApplicationRunner {
 	 */
 	private void adopt(User profile, String password) {
 		String email = profile.getEmail();
+		String role = profile.getRole();
 		try {
 			transaction.executeWithoutResult(status -> {
 				String keycloakId = keycloak.findIdByEmail(email).orElseGet(() -> {
 					if (password.length() < PasswordPolicy.MIN_LENGTH) {
 						throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters.");
 					}
-					return accounts.createAccount(profile.getName(), email, password, Role.IT_MANAGER);
+					return accounts.createAccount(profile.getName(), email, password, role);
 				});
-				keycloak.assignRealmRole(keycloakId, Role.IT_MANAGER, null);
+				keycloak.assignRealmRole(keycloakId, role, null);
 				users.linkToKeycloak(profile.getId(), keycloakId);
 			});
-			log.info("Linked the IT Manager account {} to Keycloak", email);
+			log.info("Linked the {} account {} to Keycloak", role, email);
 		}
 		catch (ApiException ex) {
-			log.error("Could not link the IT Manager account {} to Keycloak: {}", email, ex.getMessage());
+			log.error("Could not link the {} account {} to Keycloak: {}", role, email, ex.getMessage());
 		}
 	}
 
-	private void create(String name, String email, String password) {
+	private void create(String name, String email, String password, Role role) {
 		transaction.executeWithoutResult(status -> {
 			Optional<String> existing = keycloak.findIdByEmail(email);
 			if (existing.isPresent()) {
 				log.info("Keycloak already has an account for {}; keeping its password and adding the TaskFlow "
 						+ "profile.", email);
-				keycloak.assignRealmRole(existing.get(), Role.IT_MANAGER, null);
-				users.create(existing.get(), name, email, Role.IT_MANAGER, "IT Manager");
+				keycloak.assignRealmRole(existing.get(), role.name(), null);
+				users.create(existing.get(), name, email, role.name(), role.label());
 				return;
 			}
-			String keycloakId = accounts.createAccount(name, email, password, Role.IT_MANAGER);
-			users.create(keycloakId, name, email, Role.IT_MANAGER, "IT Manager");
+			String keycloakId = accounts.createAccount(name, email, password, role.name());
+			users.create(keycloakId, name, email, role.name(), role.label());
 		});
 	}
 

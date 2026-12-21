@@ -117,7 +117,8 @@ public record AppProperties(
 
 	}
 
-	public record Bootstrap(String adminEmail, String adminPassword, String adminName) {
+	/** @param adminRole name of the role it gets; it must grant {@link Permission#MANAGE_ACCOUNTS} */
+	public record Bootstrap(String adminEmail, String adminPassword, String adminName, String adminRole) {
 	}
 
 	public record Seed(boolean demo, String demoPassword) {
