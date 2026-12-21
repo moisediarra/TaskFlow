@@ -44,6 +44,8 @@ export const authApi = {
   /** Read before anyone signs in, so it goes out without a token. */
   config: () => data(authHttp.get<AuthConfig>('/auth/config')),
   me: () => data(http.get<Profile>('/auth/me')),
+  /** The roles this installation has, for labels and for the role picker. */
+  roles: () => data(http.get<RoleOption[]>('/auth/roles')),
   updateProfile: (body: { name: string; jobTitle: string | null }) => data(http.patch<Profile>('/users/me', body)),
 }
 

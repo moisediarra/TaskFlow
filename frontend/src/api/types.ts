@@ -1,6 +1,21 @@
 // API types mirroring the backend DTOs (dates are ISO strings; due dates are YYYY-MM-DD).
 
-export type Role = 'IT_MANAGER' | 'PROJECT_OWNER' | 'MEMBER'
+/**
+ * A role's name. Roles are configured per installation (the backend's `app.roles`), so this is a plain
+ * string: use `useRoles()` for its label, and `permissions` to decide what the user may do.
+ */
+export type Role = string
+
+/** What a role allows. The backend checks these on every request; the app only uses them to hide things. */
+export type Permission = 'VIEW_ALL_WORK' | 'VIEW_ACTIVITY_LOG' | 'MANAGE_ACCOUNTS' | 'CREATE_PROJECTS'
+
+/** One entry of the role catalog, as served by GET /auth/roles, most privileged first. */
+export interface RoleOption {
+  name: Role
+  label: string
+  description: string
+  permissions: Permission[]
+}
 export type UserStatus = 'ACTIVE' | 'DEACTIVATED'
 export type ProjectRole = 'OWNER' | 'MEMBER'
 export type TaskStatus = 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'DONE'
@@ -57,6 +72,9 @@ export interface Profile {
   name: string
   email: string
   role: Role
+  /** The role as it is shown to people; the backend resolves it, so an unknown role still reads sensibly. */
+  roleLabel: string
+  permissions: Permission[]
   status: UserStatus
   jobTitle: string | null
   avatar: string | null
