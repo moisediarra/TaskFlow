@@ -4,6 +4,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import com.xdsdata.taskflow.common.AuthUser;
+import com.xdsdata.taskflow.common.Roles;
 import com.xdsdata.taskflow.common.error.UnauthorizedException;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
@@ -29,10 +30,13 @@ public class TokenAuthentication {
 
 	private final UserService users;
 
-	TokenAuthentication(JwtDecoder jwtDecoder, KeycloakIdentities identities, UserService users) {
+	private final Roles roles;
+
+	TokenAuthentication(JwtDecoder jwtDecoder, KeycloakIdentities identities, UserService users, Roles roles) {
 		this.jwtDecoder = jwtDecoder;
 		this.identities = identities;
 		this.users = users;
+		this.roles = roles;
 	}
 
 	/** Decodes a raw {@code Authorization} header value, then checks it. */
