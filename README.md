@@ -84,7 +84,9 @@ Requirements: JDK 21, Node.js 24, and Docker (for the database and the backend t
 
    Open <http://localhost:5173>. Vite proxies `/api` and `/ws` to `VITE_BACKEND_URL` (default `http://localhost:8080`) and `/auth` to `VITE_KEYCLOAK_URL` (default `http://localhost:8091`).
 
-The "Forgot password?" link on the sign-in page needs an SMTP server, which is configured in the Keycloak admin console under **Realm settings → Email**. Until then, an IT Manager resets passwords from **Management → Users**.
+The "Forgot password?" link on the sign-in page sends mail through Keycloak, so the mail server belongs to the realm rather than to the backend: set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` in `.env` and Compose passes them into the realm. Port 587 uses STARTTLS (`SMTP_STARTTLS=true`, the default); port 465 uses implicit TLS, so set `SMTP_SSL=true` and `SMTP_STARTTLS=false` there. Leave `SMTP_HOST` empty to run without mail: "Forgot password?" then fails when it sends, and an IT Manager resets passwords from **Management → Users** instead.
+
+The realm file is only imported into an empty Keycloak database, so changing these variables for a realm that already exists means changing them in the admin console too, under **Realm settings → Email**.
 
 ## Configuration
 
