@@ -13,7 +13,8 @@ public record AppProperties(
 		String frontendUrl,
 		List<String> allowedOrigins,
 		String timezone,
-		Role defaultRole,
+		Map<String, RoleDefinition> roles,
+		String defaultRole,
 		boolean rateLimitEnabled,
 		Keycloak keycloak,
 		Bootstrap bootstrap,
@@ -23,9 +24,24 @@ public record AppProperties(
 
 	public AppProperties {
 		allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
-		if (defaultRole == Role.IT_MANAGER) {
-			throw new IllegalStateException("APP_DEFAULT_ROLE cannot be IT_MANAGER");
+		roles = roles == null ? Map.of() : Map.copyOf(roles);
+	}
+
+	/**
+	 * One entry of {@code app.roles}. The property key is the role's name, which is also the name of the
+	 * Keycloak realm role that grants it; see {@link Roles} for how these are read and checked.
+	 *
+	 * @param label how the role is shown to people; the name is used when this is left out
+	 * @param description one line explaining the role, shown where an account's role is chosen
+	 * @param rank which role wins when an account holds several; higher is more privileged
+	 * @param permissions names from {@link Permission}
+	 */
+	public record RoleDefinition(String label, String description, Integer rank, List<String> permissions) {
+
+		public RoleDefinition {
+			permissions = permissions == null ? List.of() : List.copyOf(permissions);
 		}
+
 	}
 
 	/**
