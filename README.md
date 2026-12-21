@@ -109,8 +109,9 @@ The backend reads environment variables, or `backend/.env` when you run it local
 | `APP_FRONTEND_URL` | `http://localhost:5173` | Base URL of the app. |
 | `APP_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated origins allowed for CORS and WebSocket. |
 | `APP_TIMEZONE` | `UTC` | Time zone used to decide "due today" and "overdue". |
-| `APP_DEFAULT_ROLE` | `PROJECT_OWNER` | Role for a Keycloak account that carries none of TaskFlow's realm roles, which is what someone who registers themselves gets (`PROJECT_OWNER` or `MEMBER`). |
-| `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD`, `APP_BOOTSTRAP_ADMIN_NAME` | empty, empty, `IT Manager` | First IT Manager, created in Keycloak and in TaskFlow at startup only while no active IT Manager exists. It is not recreated after being renamed or deleted; later accounts are managed in the app. |
+| `APP_ROLES_*` | the three shipped roles | The role catalogue: a label, description, rank and permissions per role. See [Adding a role](#adding-a-role). |
+| `APP_DEFAULT_ROLE` | `PROJECT_OWNER` | Role for a Keycloak account that carries none of TaskFlow's realm roles, which is what someone who registers themselves gets. It must not grant `MANAGE_ACCOUNTS`. |
+| `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD`, `APP_BOOTSTRAP_ADMIN_NAME`, `APP_BOOTSTRAP_ADMIN_ROLE` | empty, empty, `IT Manager`, `IT_MANAGER` | First administrator, created in Keycloak and in TaskFlow at startup only while no account can manage accounts. Its role must grant `MANAGE_ACCOUNTS`. It is not recreated after being renamed or deleted; later accounts are managed in the app. |
 | `APP_SEED_DEMO`, `APP_SEED_DEMO_PASSWORD` | `false`, empty | Demo data on an empty database. |
 | `APP_API_DOCS_ENABLED` | `false` | Expose OpenAPI and Swagger UI. |
 | `APP_RATE_LIMIT_ENABLED` | `true` | Rate limit on the password re-entry that confirms an IT Manager's account changes. Keycloak limits sign-in attempts itself. |
@@ -227,11 +228,11 @@ it does not recognise, a name that cannot be a realm role, no role at all with `
 ignored, so the realm can serve other applications; and an account whose role is later removed from the
 configuration keeps working but permits nothing.
 
-- **Self-registration.** People register on Keycloak's own page. Keycloak grants them no TaskFlow role, so they get `APP_DEFAULT_ROLE` (`PROJECT_OWNER`) until an IT Manager changes it.
+- **Self-registration.** People register on Keycloak's own page. Keycloak grants them no TaskFlow role, so they get `APP_DEFAULT_ROLE` (`PROJECT_OWNER`) until someone changes it. That role may not hold `MANAGE_ACCOUNTS`, or registering would be enough to become an administrator.
 - **Account administration** (Management → Users):
-  - Only IT Managers can do it, and every change asks for their own password and is recorded in the activity log. After 10 wrong passwords in 15 minutes, confirmations are refused for a while.
+  - It needs `MANAGE_ACCOUNTS`, and every change asks for the administrator's own password and is recorded in the activity log. After 10 wrong passwords in 15 minutes, confirmations are refused for a while.
   - Nobody can change their own role, status or password there, or delete themselves. Your own password and sign-in email are changed in Keycloak's account console, linked from your profile.
-  - The last active IT Manager can't be demoted, deactivated or deleted.
+  - The last active account that can manage accounts can't be demoted, deactivated or deleted, whatever its role is called.
   - A new account gets a starting password chosen by the IT Manager, who shares it with the person. They can change it in the account console.
 - **Signing out everywhere.** A password reset, a new role or sign-in email, a deactivation and a deletion end all of that person's sessions at once: their Keycloak sessions, the access tokens already issued, and live notification connections.
 - **Deactivating** blocks sign-in and can be undone. **Deleting** is permanent:
