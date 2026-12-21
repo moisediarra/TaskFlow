@@ -13,7 +13,7 @@ import { ErrorState } from '@/components/common/states'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { useAuth, useCurrentUser } from '@/features/auth/use-auth'
 import { formatLongDay, pluralize } from '@/lib/format'
-import { ROLES, ROLE_HINT, ROLE_LABEL } from '@/lib/labels'
+import { useRoles } from '@/features/auth/use-roles'
 import { queryKeys } from '@/lib/query-keys'
 import { AccountStatusBadge } from './AccountStatusBadge'
 import { ConfirmWithPasswordDialog } from './ConfirmWithPasswordDialog'
@@ -68,7 +68,7 @@ export function UserDetailPage() {
     }
     if (pending.kind === 'role') {
       await managementApi.changeRole(user.id, pending.role, password)
-      toast.success(`${user.name} is now ${ROLE_LABEL[pending.role]}.`)
+      toast.success(`${user.name} is now ${roleLabel(pending.role)}.`)
     } else {
       await managementApi.changeStatus(user.id, pending.activate ? 'ACTIVE' : 'DEACTIVATED', password)
       toast.success(pending.activate ? `${user.name}'s account was reactivated.` : `${user.name}'s account was deactivated.`)
@@ -92,7 +92,7 @@ export function UserDetailPage() {
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 font-medium text-accent-foreground">
-                <ShieldCheck className="size-3.5" /> {ROLE_LABEL[user.role]}
+                <ShieldCheck className="size-3.5" /> {roleLabel(user.role)}
               </span>
               <AccountStatusBadge status={user.status} />
               <span>Joined {formatLongDay(user.createdAt)}</span>
@@ -152,15 +152,15 @@ export function UserDetailPage() {
           </p>
         ) : (
           <ul className="mt-2 divide-y">
-            <AccountRow title="Role" description={ROLE_HINT[user.role]}>
+            <AccountRow title="Role" description={roleHint(user.role)}>
               <Select value={user.role} onValueChange={(role) => role !== user.role && setPending({ kind: 'role', role: role as Role })}>
                 <SelectTrigger className="w-44" aria-label="Change role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {ROLES.map((role) => (
-                    <SelectItem key={role} value={role}>
-                      {ROLE_LABEL[role]}
+                  {roles.map((option) => (
+                    <SelectItem key={option.name} value={option.name}>
+                      {option.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -222,7 +222,7 @@ export function UserDetailPage() {
         description={
           pending?.kind === 'role' ? (
             <>
-              {user.name} will become <strong>{ROLE_LABEL[pending.role]}</strong>. The change applies immediately.
+              {user.name} will become <strong>{roleLabel(pending.role)}</strong>. The change applies immediately.
             </>
           ) : pending?.kind === 'status' && pending.activate ? (
             <>{user.name} will be able to sign in again.</>
