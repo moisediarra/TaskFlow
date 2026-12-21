@@ -208,7 +208,7 @@ Two steps, no code and no rebuild:
          permissions: [VIEW_ALL_WORK, VIEW_ACTIVITY_LOG]
    ```
 
-   In Docker, pass it as environment variables instead of editing the image:
+   In Docker, pass it as environment variables on the `backend` service instead of editing the image:
 
    ```
    APP_ROLES_AUDITOR_LABEL=Auditor
@@ -216,6 +216,14 @@ Two steps, no code and no rebuild:
    APP_ROLES_AUDITOR_RANK=25
    APP_ROLES_AUDITOR_PERMISSIONS_0=VIEW_ALL_WORK
    APP_ROLES_AUDITOR_PERMISSIONS_1=VIEW_ACTIVITY_LOG
+   ```
+
+   **If the role's name contains an underscore, bracket it**, or the underscore reads as a separator and
+   the role is silently not configured at all:
+
+   ```
+   APP_ROLES_[TEAM_LEAD]_LABEL=Team Lead
+   APP_ROLES_[TEAM_LEAD]_PERMISSIONS_0=CREATE_PROJECTS
    ```
 
 The role then appears wherever a role is chosen or shown, because the app reads the catalogue from
