@@ -1,4 +1,12 @@
 app:
+  # A role the product does not ship, to prove that adding one is configuration and nothing else.
+  # Map entries merge with application.yml, so the three shipped roles are still here.
+  roles:
+    AUDITOR:
+      label: Auditor
+      description: Reads everything, changes nothing.
+      rank: 25
+      permissions: [VIEW_ALL_WORK, VIEW_ACTIVITY_LOG]
   frontend-url: http://localhost:5173
   allowed-origins: http://localhost:5173
   rate-limit-enabled: false
