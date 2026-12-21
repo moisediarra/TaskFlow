@@ -12,6 +12,7 @@ import type {
   PageResponse,
   AuthConfig,
   Profile,
+  RoleOption,
   ProjectDetail,
   ProjectMember,
   ProjectOverview,
