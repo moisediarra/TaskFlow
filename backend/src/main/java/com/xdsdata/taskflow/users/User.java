@@ -5,7 +5,7 @@ import java.util.UUID;
 
 import com.xdsdata.taskflow.common.AuthUser;
 import com.xdsdata.taskflow.common.Emails;
-import com.xdsdata.taskflow.common.Role;
+import com.xdsdata.taskflow.common.Roles;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,9 +45,9 @@ public class User {
 	@Column(nullable = false, length = 254, unique = true)
 	private String email;
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 20)
-	private Role role;
+	/** Name of the role, as {@code app.roles} and the Keycloak realm spell it; resolved through {@link Roles}. */
+	@Column(nullable = false, length = 40)
+	private String role;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -77,7 +77,7 @@ public class User {
 	protected User() {
 	}
 
-	public User(String keycloakId, String name, String email, Role role, String jobTitle) {
+	public User(String keycloakId, String name, String email, String role, String jobTitle) {
 		this.keycloakId = keycloakId;
 		this.name = name.trim();
 		this.email = Emails.normalize(email);
@@ -105,7 +105,7 @@ public class User {
 		this.email = Emails.normalize(email);
 	}
 
-	public void changeRole(Role role) {
+	public void changeRole(String role) {
 		this.role = role;
 	}
 
@@ -122,8 +122,8 @@ public class User {
 		return status == UserStatus.ACTIVE;
 	}
 
-	public AuthUser toAuthUser() {
-		return new AuthUser(id, name, email, role);
+	public AuthUser toAuthUser(Roles roles) {
+		return new AuthUser(id, name, email, roles.byName(role));
 	}
 
 	private static String blankToNull(String value) {
@@ -146,7 +146,8 @@ public class User {
 		return email;
 	}
 
-	public Role getRole() {
+	/** The role's name. Use {@link Roles#byName(String)} to learn what it permits. */
+	public String getRole() {
 		return role;
 	}
 
