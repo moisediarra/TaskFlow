@@ -2,6 +2,7 @@ package com.xdsdata.taskflow.common;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
