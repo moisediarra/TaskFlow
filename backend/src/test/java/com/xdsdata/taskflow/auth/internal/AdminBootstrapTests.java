@@ -1,9 +1,12 @@
 package com.xdsdata.taskflow.auth.internal;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.xdsdata.taskflow.common.AppProperties;
 import com.xdsdata.taskflow.common.Roles;
+import com.xdsdata.taskflow.support.TestRoles;
 import com.xdsdata.taskflow.users.User;
 import com.xdsdata.taskflow.users.UserService;
 import org.junit.jupiter.api.Test;
@@ -44,10 +47,10 @@ class AdminBootstrapTests {
 	private AppProperties properties;
 
 	@Test
-	void createsTheFirstItManagerInKeycloakAndInTaskFlow() {
+	void createsTheFirstAccountAdministratorInKeycloakAndInTaskFlow() {
 		configure("Long-enough-1");
 		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
-		when(users.anyItManagerExists()).thenReturn(false);
+		when(users.anyAccountAdminExists()).thenReturn(false);
 		when(keycloak.findIdByEmail(EMAIL)).thenReturn(Optional.empty());
 		when(accounts.createAccount("IT Manager", EMAIL, "Long-enough-1", Roles.IT_MANAGER)).thenReturn(KEYCLOAK_ID);
 
@@ -61,7 +64,7 @@ class AdminBootstrapTests {
 	void adoptsAKeycloakAccountThatAlreadyExists() {
 		configure("Long-enough-1");
 		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
-		when(users.anyItManagerExists()).thenReturn(false);
+		when(users.anyAccountAdminExists()).thenReturn(false);
 		when(keycloak.findIdByEmail(EMAIL)).thenReturn(Optional.of(KEYCLOAK_ID));
 
 		bootstrap().run(null);
@@ -75,7 +78,7 @@ class AdminBootstrapTests {
 	void doesNotRecreateABootstrapAccountThatWasRenamedOrDeleted() {
 		configure("Long-enough-1");
 		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
-		when(users.anyItManagerExists()).thenReturn(true);
+		when(users.anyAccountAdminExists()).thenReturn(true);
 
 		bootstrap().run(null);
 
@@ -96,24 +99,61 @@ class AdminBootstrapTests {
 	void refusesAShortPassword() {
 		configure("short");
 		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
-		when(users.anyItManagerExists()).thenReturn(false);
+		when(users.anyAccountAdminExists()).thenReturn(false);
 
 		assertThatThrownBy(() -> bootstrap().run(null)).isInstanceOf(IllegalStateException.class);
 		verify(users, never()).create(any(), anyString(), eq(EMAIL), any(), any());
 	}
 
+	/** The role an added role could replace: the bootstrap account only has to be able to manage accounts. */
+	@Test
+	void createsTheFirstAccountWithTheConfiguredRole() {
+		when(properties.bootstrap())
+			.thenReturn(new AppProperties.Bootstrap(EMAIL, "Long-enough-1", null, "SUPERUSER"));
+		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
+		when(users.anyAccountAdminExists()).thenReturn(false);
+		when(keycloak.findIdByEmail(EMAIL)).thenReturn(Optional.empty());
+		when(accounts.createAccount("Superuser", EMAIL, "Long-enough-1", "SUPERUSER")).thenReturn(KEYCLOAK_ID);
+
+		bootstrap(withSuperuser()).run(null);
+
+		verify(users).create(KEYCLOAK_ID, "Superuser", EMAIL, "SUPERUSER", "Superuser");
+	}
+
+	/** A bootstrap role that cannot manage accounts would leave nobody able to, so it is refused. */
+	@Test
+	void refusesABootstrapRoleThatCannotManageAccounts() {
+		when(properties.bootstrap()).thenReturn(new AppProperties.Bootstrap(EMAIL, "Long-enough-1", null, Roles.MEMBER));
+		when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> bootstrap().run(null)).isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("MANAGE_ACCOUNTS");
+	}
+
 	private void configure(String password) {
-		when(properties.bootstrap()).thenReturn(new AppProperties.Bootstrap(EMAIL, password, null));
+		when(properties.bootstrap()).thenReturn(new AppProperties.Bootstrap(EMAIL, password, null, Roles.IT_MANAGER));
+	}
+
+	/** A catalog whose account administrator is called something else entirely. */
+	private static Roles withSuperuser() {
+		return new Roles(Map.of("SUPERUSER",
+				new AppProperties.RoleDefinition("Superuser", "Runs the place.", 50,
+						List.of("VIEW_ALL_WORK", "MANAGE_ACCOUNTS")),
+				Roles.MEMBER, new AppProperties.RoleDefinition("Member", "", 10, List.of())), Roles.MEMBER);
 	}
 
 	private AdminBootstrap bootstrap() {
+		return bootstrap(TestRoles.catalog());
+	}
+
+	private AdminBootstrap bootstrap(Roles roles) {
 		TransactionTemplate transaction = mock(TransactionTemplate.class);
 		org.mockito.Mockito.lenient().doAnswer(invocation -> {
 			invocation.<java.util.function.Consumer<org.springframework.transaction.TransactionStatus>>getArgument(0)
 				.accept(new SimpleTransactionStatus());
 			return null;
 		}).when(transaction).executeWithoutResult(any());
-		return new AdminBootstrap(users, keycloak, accounts, transaction, properties);
+		return new AdminBootstrap(users, keycloak, accounts, transaction, properties, roles);
 	}
 
 }
