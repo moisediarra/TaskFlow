@@ -1,8 +1,10 @@
 package com.xdsdata.taskflow.auth.internal;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.xdsdata.taskflow.common.AuthUser;
+import com.xdsdata.taskflow.common.Permission;
 import com.xdsdata.taskflow.common.error.UnauthorizedException;
 
 import org.springframework.core.convert.converter.Converter;
@@ -38,8 +40,20 @@ class AuthUserConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 			// Raised inside the filter chain, where only an AuthenticationException produces a 401.
 			throw new InvalidBearerTokenException(ex.getMessage(), ex);
 		}
-		return UsernamePasswordAuthenticationToken.authenticated(user, jwt,
-				List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
+		return UsernamePasswordAuthenticationToken.authenticated(user, jwt, authorities(user));
+	}
+
+	/**
+	 * The role's own authority, plus one per permission it carries. Endpoints check the permissions, so a
+	 * role added to {@code app.roles} reaches the same endpoints as any other role granting the same things.
+	 */
+	private static List<SimpleGrantedAuthority> authorities(AuthUser user) {
+		List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+		authorities.add(new SimpleGrantedAuthority(user.role().authority()));
+		for (Permission permission : user.role().permissions()) {
+			authorities.add(new SimpleGrantedAuthority(permission.authority()));
+		}
+		return List.copyOf(authorities);
 	}
 
 }
