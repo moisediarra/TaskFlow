@@ -13,7 +13,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Logo } from '@/components/common/Logo'
 import { UserAvatar } from '@/components/common/UserAvatar'
-import { canUseManagement, homePath } from '@/features/auth/auth-context'
+import { can, canUseManagement, homePath } from '@/features/auth/auth-context'
 import { useAuth, useCurrentUser } from '@/features/auth/use-auth'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useNotificationStream } from '@/features/notifications/use-notification-stream'
@@ -33,7 +33,7 @@ export function AppLayout() {
   const links = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/projects', label: 'Projects', icon: SquareKanban },
-    ...(isItManager ? [{ to: '/management', label: 'Management', icon: ShieldCheck }] : []),
+    ...(canManage ? [{ to: '/management', label: 'Management', icon: ShieldCheck }] : []),
   ]
 
   // Keycloak sends the browser back to the app, which then has no session and shows its sign-in page.
@@ -107,7 +107,7 @@ export function AppLayout() {
           </nav>
 
           <div className="ml-auto flex min-w-0 items-center gap-1.5">
-            <GlobalSearch global={isItManager} />
+            <GlobalSearch global={can(user, 'VIEW_ALL_WORK')} />
             <NotificationBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

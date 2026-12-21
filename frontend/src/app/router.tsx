@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router'
-import { RequireAuth, RequireItManager } from '@/features/auth/guards'
+import { RequireAuth, RequireManagement } from '@/features/auth/guards'
 import { NotFoundPage, RouteErrorPage } from '@/pages/NotFoundPage'
 
 // Signing in happens on Keycloak's own pages, so the app has none of its own; everything below loads on demand.
@@ -50,7 +50,7 @@ export const router = createBrowserRouter([
               { path: '/profile', lazy: page.profile },
               {
                 path: '/management',
-                element: <RequireItManager />,
+                element: <RequireManagement />,
                 children: [
                   {
                     lazy: page.managementLayout,
